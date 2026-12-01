@@ -1,6 +1,6 @@
 {
   "name": "magic-collection-backend",
-  "version": "1.3.2",
+  "version": "1.3.3",
   "description": "Backend Express — Magic Collection Manager",
   "type": "module",
   "main": "src/index.js",
