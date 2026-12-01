@@ -3,7 +3,7 @@ plan:
   id: '47'
   name: 47-alias-backend-reseau-partage.md
   link: https://github.com/Exe64/mtg-collector/blob/main/doc/roadmap/done/47-alias-backend-reseau-partage.md
-status: done
+status: active
 date: 2026-12-01
 description: >
   Incident prod : 502 sur toutes les routes /api. nginx résolvait l'alias
@@ -45,9 +45,10 @@ Rendre la résolution de l'upstream nginx déterministe quand le frontend partag
 - [x] Mitigation prod : `docker restart mtg-collector-frontend-1` → `backend` résolu en 172.22.0.3, `/api/health` 200.
 - [x] `docker-compose.yml` : alias `mtg-backend` sur le réseau `default` du backend.
 - [x] `frontend/nginx.conf` : `proxy_pass http://mtg-backend:3001`.
-- [x] Release patch v1.3.3 et déploiement prod.
+- [x] Release patch v1.3.3.
+- [ ] Déploiement prod v1.3.3 (Administration → Mettre à jour).
 - [x] 🧪 Tests
-- [x] ✅ Validation
+- [ ] ✅ Validation
 
 ## Tests
 
@@ -56,7 +57,7 @@ Rendre la résolution de l'upstream nginx déterministe quand le frontend partag
 | 1 | Dev : `docker compose up -d --build backend frontend` puis `docker exec mtg-collector-frontend-1 getent hosts mtg-backend` | IP du backend mtg | ✅ 172.20.0.4 |
 | 2 | Dev : `curl http://localhost/api/health` | 200 | ✅ 200 |
 | 3 | Dev : `POST /api/auth/login` avec de faux identifiants | 401 « Identifiants invalides » | ✅ 401 |
-| 4 | Prod après déploiement v1.3.3 : `curl https://collection.magicthegathering.fr/api/health` | 200, version 1.3.3 | voir section Validation |
+| 4 | Prod après déploiement v1.3.3 : `curl https://collection.magicthegathering.fr/api/health` | 200, version 1.3.3 | ⏳ en attente du déploiement |
 
 ## Validation
 
