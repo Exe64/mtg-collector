@@ -52,6 +52,11 @@ services:
       - ${MTG_BACKUP_DIR:-./backups}:/backups:ro
       # Échange avec l'agent hôte de mise à jour (deploy/updater/) : demande / statut
       - ${MTG_UPDATES_DIR:-./updates}:/updates
+    # Alias propre à l'app, utilisé par nginx : « backend » est ambigu quand le
+    # frontend partage un réseau avec d'autres stacks (web_network en prod).
+    networks:
+      default:
+        aliases: [mtg-backend]
     healthcheck:
       test: ['CMD', 'wget', '-qO-', 'http://localhost:3001/api/health']
       interval: 10s

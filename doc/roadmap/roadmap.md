@@ -1,7 +1,7 @@
 # Roadmap Magic Collection Manager
 
 > Backlog actif. L'historique détaillé est archivé dans `_archives/`.
-> Dernière mise à jour : 2026-11-17.
+> Dernière mise à jour : 2026-12-01.
 
 ## Contexte
 
@@ -16,6 +16,9 @@ Backlog consolidé : plans nommés d'après leur issue GitHub (voir `doc/roadmap
 ---
 
 ## Fait
+
+- **[Issue: #47] `#47` — Alias backend unique sur réseau partagé** (2026-12-01) 🚑 — Incident prod : 502 sur `/api`. Sur `web_network`, nginx résolvait `backend` vers le backend d'une autre app. Correctif : alias réseau `mtg-backend` (v1.3.3).
+  [`47-alias-backend-reseau-partage.md`](done/47-alias-backend-reseau-partage.md)
 
 - **[Issue: #4] `#4` — Trouver un commandant** (2026-11-16) 🔵 — Page « Commandants » façon find-commander de Manamancer : catalogue légal filtrable (classement EDHREC), Ma collection (% du deck moyen possédé et coût pour compléter), thèmes et typal, Matchmaker, présélection et comparaison ; fiche en page dédiée avec decklist complète, variantes EDHREC (thème, Budget / Cher, niveaux 1-5), combos Commander Spellbook ; possession par carte, toutes éditions. Cache EDHREC / Spellbook en base (7 j).
   [`4-trouver-un-commandant.md`](done/4-trouver-un-commandant.md)
