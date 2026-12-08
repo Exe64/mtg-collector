@@ -1,7 +1,7 @@
 # Roadmap Magic Collection Manager
 
 > Backlog actif. L'historique détaillé est archivé dans `_archives/`.
-> Dernière mise à jour : 2026-12-01.
+> Dernière mise à jour : 2026-12-08.
 
 ## Contexte
 
@@ -13,15 +13,15 @@ Backlog consolidé : plans nommés d'après leur issue GitHub (voir `doc/roadmap
 
 ## À faire
 
-- **[Issue: #51] `#51` — Recherche d'ajout filtrée par l'identité du commandant** 🟢 — Decks Commander : la recherche « Ajouter une carte » respecte l'identité de couleur du commandant (hors zone Commandant).
-  [`51-recherche-identite-commandant.md`](51-recherche-identite-commandant.md)
-
 - **[Issue: #52] `#52` — Packs de lands prêts à ajouter** 🟢 — Packs de lands personnels (page dédiée, 4 bases de départ) ajoutés en un clic depuis la fiche deck, basiques complétés.
   [`52-packs-de-lands.md`](52-packs-de-lands.md)
 
 ---
 
 ## Fait
+
+- **[Issue: #51] `#51` — Recherche d'ajout filtrée par l'identité du commandant** (2026-12-08) 🔵 — Decks Commander : la recherche « Ajouter une carte » respecte l'identité de couleur du commandant (filtre `id<=`), sauf en zone Commandant.
+  [`51-recherche-identite-commandant.md`](done/51-recherche-identite-commandant.md)
 
 - **[Issue: #47] `#47` — Alias backend unique sur réseau partagé** (2026-12-01) 🚑 — Incident prod : 502 sur `/api`. Sur `web_network`, nginx résolvait `backend` vers le backend d'une autre app. Correctif : alias réseau `mtg-backend` (v1.3.3).
   [`47-alias-backend-reseau-partage.md`](done/47-alias-backend-reseau-partage.md)

@@ -2,8 +2,8 @@
 plan:
   id: '51'
   name: 51-recherche-identite-commandant.md
-  link: https://github.com/Exe64/mtg-collector/blob/main/doc/roadmap/51-recherche-identite-commandant.md
-status: active
+  link: https://github.com/Exe64/mtg-collector/blob/main/doc/roadmap/done/51-recherche-identite-commandant.md
+status: done
 date: 2026-12-08
 description: >
   Decks Commander : la recherche « Ajouter une carte » ne propose que les cartes
@@ -38,7 +38,7 @@ Dans un deck d'un format Commander (`COMMANDER_FORMATS` : commander, duel, predh
 
 - [x] `AddCard` reçoit l'identité du deck et ajoute `id<=…` à la requête hors zone Commandant.
 - [x] 🧪 Tests
-- [ ] ✅ Validation
+- [x] ✅ Validation
 
 ## Tests
 
@@ -49,8 +49,8 @@ Dans un deck d'un format Commander (`COMMANDER_FORMATS` : commander, duel, predh
 | 3 | Scryfall `counterspell id<=ub` (commandant Dimir) | Counterspell | ✅ 1 résultat |
 | 4 | Scryfall `lightning bolt id<=c` (commandant incolore) | Aucun résultat | ✅ 0 |
 | 5 | Scryfall `contresort id<=ub` (nom français) | Counterspell | ✅ |
-| 6 | UI : deck Commander avec commandant, taper « Counterspell » en zone Principal, puis zone Commandant | Absent si hors identité ; présent en zone Commandant | ⏳ à vérifier dans l'app |
+| 6 | UI : deck Commander avec commandant, taper « Counterspell » en zone Principal, puis zone Commandant | Absent si hors identité ; présent en zone Commandant | ✅ validé par l'utilisateur (2026-12-08) |
 
 ## Validation
 
-En attente du test 6 (UI) par l'utilisateur.
+Validé par l'utilisateur le 2026-12-08 (test 6 OK). Plan clôturé.
