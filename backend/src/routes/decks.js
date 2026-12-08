@@ -6,13 +6,13 @@ import { requireAuth } from '../middleware/auth.js';
 import { searchLimiter } from '../middleware/limiters.js';
 import { validateBody, intParam } from '../middleware/validate.js';
 import {
-  deckCreateSchema, deckPatchSchema, deckCardAddSchema, deckCardPatchSchema, DECK_FORMATS,
+  deckCreateSchema, deckPatchSchema, deckCardAddSchema, deckCardPatchSchema, deckCardsBulkSchema, DECK_FORMATS,
 } from '../validation/schemas.js';
 import { ensureCard } from '../services/cards.js';
 import { parseDeckText, fetchMoxfieldDeck, checkDeck } from '../services/deckCheck.js';
 import { namesToWishlist } from '../services/commanders.js';
 import {
-  listDecks, getDeck, deckDetail, addCardsByName, decksUsing, printingsOf,
+  listDecks, getDeck, deckDetail, addCardsByName, decksUsing, printingsOf, landPack,
 } from '../services/decks.js';
 
 const router = Router();
@@ -168,6 +168,31 @@ router.post('/:id/cards', loadDeck, validateBody(deckCardAddSchema), async (req,
     return res.status(201).json({ ok: true });
   } catch (err) {
     return next(err);
+  }
+});
+
+// GET /api/decks/:id/land-pack?tier=eco|opti&colors=WUBRG  → aperçu du pack de lands
+router.get('/:id/land-pack', searchLimiter, loadDeck, async (req, res, next) => {
+  try {
+    const tier = req.query.tier === 'eco' ? 'eco' : 'opti';
+    const colors = [...String(req.query.colors || '').toUpperCase()].filter((c) => 'WUBRG'.includes(c));
+    res.json(await landPack(req.user.id, req.deck, { tier, colors }));
+  } catch (err) {
+    next(err);
+  }
+});
+
+// POST /api/decks/:id/cards/bulk  { cards: [{ name, quantity?, zone? }] }  → { unknown }
+router.post('/:id/cards/bulk', loadDeck, validateBody(deckCardsBulkSchema), async (req, res, next) => {
+  try {
+    const unknown = await withTransaction(async (db) => {
+      const u = await addCardsByName(db, req.user.id, req.deck.id, req.body.cards);
+      await touch(db, req.deck.id);
+      return u;
+    });
+    res.status(201).json({ unknown });
+  } catch (err) {
+    next(err);
   }
 });
 

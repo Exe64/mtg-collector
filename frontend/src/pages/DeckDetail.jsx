@@ -189,6 +189,94 @@ function EditLine({
   );
 }
 
+/** Land pack: preview (Éco / Optimisé) then one-click add. Colors from the commander, else picked here. */
+function LandPack({ deckId, hasCommander, onClose, onAdded }) {
+  const [tier, setTier] = useState('opti');
+  const [colors, setColors] = useState('');
+  const [pack, setPack] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+
+  const pickColors = !hasCommander && !colors;
+  useEffect(() => {
+    let cancelled = false;
+    setPack(null);
+    setError(null);
+    if (pickColors) return undefined;
+    api(`/decks/${deckId}/land-pack?tier=${tier}&colors=${colors}`)
+      .then((r) => { if (!cancelled) setPack(r); })
+      .catch((e) => { if (!cancelled) setError(e.message); });
+    return () => { cancelled = true; };
+  }, [deckId, tier, colors, pickColors]);
+
+  const toggle = (c) => setColors((cur) => 'WUBRG'.split('').filter((x) => (x === c ? !cur.includes(c) : cur.includes(x))).join(''));
+  const total = pack?.cards.reduce((n, c) => n + c.quantity, 0) || 0;
+  const toBuy = pack?.cards.filter((c) => !c.owned && c.eur !== null).reduce((s, c) => s + c.eur, 0) || 0;
+
+  async function add() {
+    setBusy(true);
+    setError(null);
+    try {
+      await api(`/decks/${deckId}/cards/bulk`, { method: 'POST', body: { cards: pack.cards.map(({ name, quantity }) => ({ name, quantity })) } });
+      onAdded();
+    } catch (err) {
+      setError(err.message);
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Modal onClose={onClose} label="Pack de lands" className={modalClass}>
+      <h2 className="font-display text-2xl font-semibold text-slate-50 mb-3">Pack de lands</h2>
+      <div className="seg mb-3" role="group" aria-label="Budget du pack">
+        {[['eco', 'Éco (≤ 1 €)'], ['opti', 'Optimisé']].map(([v, label]) => (
+          <button key={v} type="button" aria-pressed={tier === v} onClick={() => setTier(v)} className={`seg-btn ${tier === v ? 'seg-btn-on' : ''}`}>{label}</button>
+        ))}
+      </div>
+      {!hasCommander && (
+        <fieldset className="mb-3">
+          <legend className="text-xs text-slate-400 mb-1">Couleurs du deck (pas de commandant)</legend>
+          <div className="flex flex-wrap gap-2">
+            {'WUBRG'.split('').map((c) => (
+              <label key={c} className="flex items-center gap-1.5 text-sm text-slate-300">
+                <input type="checkbox" checked={colors.includes(c)} onChange={() => toggle(c)} />
+                <i className={`ms ms-${c.toLowerCase()} ms-cost`} aria-hidden="true" /> {COLOR_LABEL[c]}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      )}
+      {error && <p role="alert" className="text-sm text-rose-400">{error}</p>}
+      {pickColors && <p className="text-sm text-slate-500 py-4 text-center">Coche les couleurs du deck.</p>}
+      {!pack && !error && !pickColors && <p className="text-sm text-slate-500 py-4 text-center">Préparation du pack…</p>}
+      {pack && (pack.cards.length === 0 ? (
+        <p className="text-sm text-slate-400 py-4 text-center">Le deck a déjà son compte de terrains.</p>
+      ) : (
+        <>
+          <p className="text-xs text-slate-400 mb-2">
+            {total} terrain(s) <ColorPips identity={pack.colors} /> · à acheter : {eur(toBuy)} (impression la plus jouée, indicatif)
+          </p>
+          <ul className="text-sm divide-y divide-white/5 mb-3">
+            {pack.cards.map((c) => (
+              <li key={c.name} className="flex items-center gap-2 py-1">
+                <span className="w-7 text-right text-slate-400">{c.quantity}</span>
+                <span className="flex-1 truncate">{c.name}</span>
+                {c.owned > 0 ? <span className="text-xs text-emerald-400">possédée</span> : <span className="text-xs text-slate-400">{eur(c.eur)}</span>}
+              </li>
+            ))}
+          </ul>
+        </>
+      ))}
+      <div className="flex justify-end gap-2">
+        <button type="button" onClick={onClose} className="rounded-md px-4 py-2 text-sm text-slate-300 hover:text-slate-50">Annuler</button>
+        <button type="button" onClick={add} disabled={busy || !pack?.cards.length} className="rounded-md bg-indigo-600 hover:bg-indigo-500 text-slate-900 disabled:opacity-50 px-4 py-2 text-sm">
+          {busy ? 'Ajout…' : 'Ajouter au deck'}
+        </button>
+      </div>
+    </Modal>
+  );
+}
+
 /** Recherche Scryfall → ajout dans la zone choisie (impression possédée, sinon la moins chère). */
 // identity: commander color identity as a string, e.g. 'UB' ('' = colorless, null = no restriction).
 function AddCard({ deckId, onAdded, identity }) {
@@ -352,6 +440,7 @@ export default function DeckDetail() {
   const [missingOnly, setMissingOnly] = useState(false);
   const [editing, setEditing] = useState(null); // ligne en cours d'édition
   const [editDeck, setEditDeck] = useState(false);
+  const [landPack, setLandPack] = useState(false);
   const [copied, setCopied] = useState(false);
   const [msg, setMsg] = useState(null);
   const unknown = location.state?.unknown || [];
@@ -487,6 +576,9 @@ export default function DeckDetail() {
             <input type="checkbox" checked={missingOnly} onChange={(e) => setMissingOnly(e.target.checked)} />
             Manquantes seulement
           </label>
+          <button type="button" onClick={() => setLandPack(true)} className="btn-outline flex items-center gap-1.5">
+            <Layers size={14} /> Pack de lands
+          </button>
           <button type="button" onClick={copy} disabled={!cards.length} className="btn-outline flex items-center gap-1.5 disabled:opacity-50">
             {copied ? <Check size={14} /> : <Copy size={14} />} {copied ? 'Liste copiée' : 'Copier la liste'}
           </button>
@@ -522,6 +614,7 @@ export default function DeckDetail() {
       </p>
 
       {editing && <EditLine deckId={id} line={editing} isCover={deck.cover_scryfall_id === editing.scryfall_id} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); load(); }} />}
+      {landPack && <LandPack deckId={id} hasCommander={commanders.length > 0} onClose={() => setLandPack(false)} onAdded={() => { setLandPack(false); load(); }} />}
       {editDeck && <EditDeck deck={deck} onClose={() => setEditDeck(false)} onSaved={() => { setEditDeck(false); load(); }} />}
     </div>
   );

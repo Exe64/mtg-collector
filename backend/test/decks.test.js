@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 
 import { redis } from '../src/config/redis.js';
 import { parseDeckText, frontKey } from '../src/services/deckCheck.js';
-import { legalityIssues } from '../src/services/decks.js';
+import { legalityIssues, buildLandPack } from '../src/services/decks.js';
 
 test.after(() => redis.disconnect());
 
@@ -101,4 +101,28 @@ test('legalityIssues : autres formats, restreintes, légalité inconnue, casual'
   assert.ok(!v.some((i) => /sur 100|commandant/.test(i.message)));
   assert.deepEqual(legalityIssues('modern', [line('Bolt')]), []);
   assert.deepEqual(legalityIssues('casual', deck), []);
+});
+
+test('buildLandPack : non-basiques puis basiques répartis, plafond et doublons', () => {
+  const land = (name, o = {}) => ({ name, zone: 'main', qty: 1, type_line: 'Land', ...o });
+  const candidates = Array.from({ length: 20 }, (_, i) => `Dual ${i}`);
+  // Temur en Commander, deck vide : 12 non-basiques + 24 basiques (8/8/8)
+  const temur = buildLandPack({ format: 'commander', colors: ['U', 'R', 'G'], lines: [], candidates });
+  assert.equal(temur.length, 15);
+  assert.deepEqual(temur.slice(12), [
+    { name: 'Island', quantity: 8 }, { name: 'Mountain', quantity: 8 }, { name: 'Forest', quantity: 8 },
+  ]);
+  // Terrains déjà présents : doublon sauté, total ramené à 36, reste réparti (17 → 9 + 8)
+  const lines = [land('Dual 0'), land('Island', { qty: 6 }), land('Sol Ring', { type_line: 'Artifact' }), land('Bayou', { zone: 'maybe' })];
+  const pack = buildLandPack({ format: 'commander', colors: ['U', 'G'], lines, candidates });
+  assert.equal(pack[0].name, 'Dual 1');
+  assert.equal(pack.reduce((n, e) => n + e.quantity, 0), 36 - 7);
+  assert.deepEqual(pack.slice(8), [{ name: 'Island', quantity: 11 }, { name: 'Forest', quantity: 10 }]);
+  // Hors Commander : 24 terrains, non-basiques divisés par 2
+  const modern = buildLandPack({ format: 'modern', colors: ['U', 'R'], lines: [], candidates });
+  assert.equal(modern.length, 4 + 2);
+  assert.equal(modern.reduce((n, e) => n + e.quantity, 0), 24);
+  // Incolore → Wastes ; deck déjà plein → rien
+  assert.deepEqual(buildLandPack({ format: 'commander', colors: [], lines: [], candidates: [] }), [{ name: 'Wastes', quantity: 36 }]);
+  assert.deepEqual(buildLandPack({ format: 'modern', colors: ['R'], lines: [land('Mountain', { qty: 24 })], candidates }), []);
 });

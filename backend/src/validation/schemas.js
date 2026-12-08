@@ -81,6 +81,14 @@ export const deckCardAddSchema = z.object({
   zone: z.enum(DECK_ZONES, { message: 'zone invalide' }).default('main'),
 }).refine((o) => o.name || o.scryfall_id, { message: 'carte requise' });
 
+export const deckCardsBulkSchema = z.object({
+  cards: z.array(z.object({
+    name: z.string().trim().min(1).max(500),
+    quantity: z.coerce.number().int().min(1).max(250).default(1),
+    zone: z.enum(DECK_ZONES, { message: 'zone invalide' }).default('main'),
+  })).min(1).max(100),
+});
+
 export const deckCardPatchSchema = z.object({
   quantity: z.coerce.number().int().min(1).max(250).optional(),
   zone: z.enum(DECK_ZONES, { message: 'zone invalide' }).optional(),
