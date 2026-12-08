@@ -2,8 +2,8 @@
 plan:
   id: '52'
   name: 52-packs-de-lands.md
-  link: https://github.com/Exe64/mtg-collector/blob/main/doc/roadmap/52-packs-de-lands.md
-status: active
+  link: https://github.com/Exe64/mtg-collector/blob/main/doc/roadmap/done/52-packs-de-lands.md
+status: done
 date: 2026-12-08
 description: >
   Packs de lands personnels (nommés, couleurs déduites des terrains), créés depuis
@@ -77,7 +77,7 @@ Fetchlands retenues si elles cherchent au moins une des couleurs (correction apr
 - [x] Révision 2 — Backend : suggestion par cycles `GET /land-packs/suggest?colors=&cycles=` (fetchlands filtrées sur les types cherchés, utilitaires multicolores et incolores). (S · standard → Sonnet)
 - [x] Révision 2 — Frontend : cycles à cocher par groupe + préréglages Optimisé / Budget. (S · standard → Sonnet)
 - [x] 🧪 Tests (révision 2)
-- [ ] ✅ Validation
+- [x] ✅ Validation
 
 ## Tests
 
@@ -119,7 +119,7 @@ Fetchlands retenues si elles cherchent au moins une des couleurs (correction apr
 | 24 | Cycle inconnu / mono-vert avec shocklands | Vide | ✅ 0 / 0 |
 | 25 | UI : onglet Suggestion (cycles, préréglages Optimisé / Budget, Aucun), puis le reste du test 19 | Conforme | ❌ fetchlands trop restreintes (WU : seulement Flooded Strand) |
 | 26 | Correction fetchlands (au moins une couleur cherchée) : `npm test` + `suggestPack` fetchland seule | WU : 7 ; UBR : 9 | ✅ WU 7 (Delta, Strand, Rainforest, Heath, Tarn, Flats, Mesa) ; UBR 9 |
-| 27 | UI : reprise du test 25 | Conforme | ⏳ à vérifier dans l'app |
+| 27 | UI : reprise du test 25 | Conforme | ✅ validé par l’utilisateur (2026-12-09) |
 
 ## Validation
 

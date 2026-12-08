@@ -13,13 +13,13 @@ Backlog consolidé : plans nommés d'après leur issue GitHub (voir `doc/roadmap
 
 ## À faire
 
-- **[Issue: #52] `#52` — Packs de lands prêts à ajouter** 🟢 — Packs de lands personnels (page dédiée, 4 bases de départ) ajoutés en un clic depuis la fiche deck, basiques complétés.
-  [`52-packs-de-lands.md`](52-packs-de-lands.md)
 
 ---
 
 ## Fait
 
+- **[Issue: #52] `#52` — Packs de lands prêts à ajouter** (2026-12-09) 🔵 — Packs de lands personnels (page dédiée, suggestion par cycles, deck, liste collée, vide) ajoutés en un clic depuis la fiche deck, basiques complétés.
+  [`52-packs-de-lands.md`](done/52-packs-de-lands.md)
 - **[Issue: #51] `#51` — Recherche d'ajout filtrée par l'identité du commandant** (2026-12-08) 🔵 — Decks Commander : la recherche « Ajouter une carte » respecte l'identité de couleur du commandant (filtre `id<=`), sauf en zone Commandant.
   [`51-recherche-identite-commandant.md`](done/51-recherche-identite-commandant.md)
 
