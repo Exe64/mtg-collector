@@ -13,6 +13,9 @@ Backlog consolidé : plans nommés d'après leur issue GitHub (voir `doc/roadmap
 
 ## À faire
 
+- **[Issue: #51] `#51` — Recherche d'ajout filtrée par l'identité du commandant** 🟢 — Decks Commander : la recherche « Ajouter une carte » respecte l'identité de couleur du commandant (hors zone Commandant).
+  [`51-recherche-identite-commandant.md`](51-recherche-identite-commandant.md)
+
 ---
 
 ## Fait

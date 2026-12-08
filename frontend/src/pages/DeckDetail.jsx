@@ -190,7 +190,8 @@ function EditLine({
 }
 
 /** Recherche Scryfall → ajout dans la zone choisie (impression possédée, sinon la moins chère). */
-function AddCard({ deckId, onAdded }) {
+// identity: commander color identity as a string, e.g. 'UB' ('' = colorless, null = no restriction).
+function AddCard({ deckId, onAdded, identity }) {
   const [q, setQ] = useState('');
   const [zone, setZone] = useState('main');
   const [results, setResults] = useState([]);
@@ -199,14 +200,16 @@ function AddCard({ deckId, onAdded }) {
   useEffect(() => {
     const term = q.trim();
     if (term.length < 2) { setResults([]); return undefined; }
+    // Partners and backgrounds may add colors: no filter in the commander zone.
+    const scry = identity !== null && zone !== 'commander' ? `${term} id<=${identity || 'c'}` : term;
     let cancelled = false;
     const t = setTimeout(() => {
-      api(`/cards/search?q=${encodeURIComponent(term)}`)
+      api(`/cards/search?q=${encodeURIComponent(scry)}`)
         .then((r) => { if (!cancelled) setResults(r.cards.slice(0, 8)); })
         .catch(() => { if (!cancelled) setResults([]); });
     }, 300);
     return () => { cancelled = true; clearTimeout(t); };
-  }, [q]);
+  }, [q, zone, identity]);
 
   async function add(card) {
     setMsg(null);
@@ -478,7 +481,7 @@ export default function DeckDetail() {
       {cards.length > 0 && <Stats cards={cards} />}
 
       <section className={`${panel} min-w-0`}>
-        <AddCard deckId={id} onAdded={load} />
+        <AddCard deckId={id} onAdded={load} identity={COMMANDER_FORMATS.has(deck.format) && commanders.length ? identity.join('') : null} />
         <div className="flex flex-wrap items-center gap-2 mt-4 mb-3">
           <label className="flex items-center gap-2 text-sm text-slate-300 mr-auto">
             <input type="checkbox" checked={missingOnly} onChange={(e) => setMissingOnly(e.target.checked)} />
