@@ -9,6 +9,19 @@ import { ColorPips } from '../components/commanders/parts';
 
 const field = 'w-full rounded-lg bg-slate-800 border border-edge px-3 py-2 text-sm';
 const COLOR_LABEL = { W: 'Blanc', U: 'Bleu', B: 'Noir', R: 'Rouge', G: 'Vert' };
+// Land cycles by group (keys = backend `LAND_CYCLES`), and presets.
+const CYCLE_GROUPS = [
+  ['Premium', [['dual', 'Duals originaux'], ['fetchland', 'Fetchlands'], ['shockland', 'Shocklands'], ['triome', 'Triomes'], ['fastland', 'Fastlands'], ['canopyland', 'Canopy / Horizon'], ['pathway', 'Pathways'], ['bondland', 'Bondlands']]],
+  ['Milieu de gamme', [['checkland', 'Checklands'], ['painland', 'Painlands'], ['filterland', 'Filterlands'], ['slowland', 'Slowlands'], ['battleland', 'Battlelands'], ['surveilland', 'Surveil lands'], ['snarl', 'Snarls']]],
+  ['Budget', [['gainland', 'Gainlands'], ['scryland', 'Scrylands (Temples)'], ['bounceland', 'Bouncelands'], ['triland', 'Tri-lands'], ['bikeland', 'Cyclelands']]],
+  ['Utilitaires', [['utility', 'Multicolores (Command Tower…)'], ['colorless', 'Incolores (Reliquary Tower…)']]],
+];
+const keysOf = (...groups) => CYCLE_GROUPS.filter(([g]) => groups.includes(g)).flatMap(([, l]) => l.map(([k]) => k));
+const PRESETS = [
+  ['Optimisé', [...keysOf('Premium'), 'utility']],
+  ['Budget', [...keysOf('Milieu de gamme', 'Budget'), 'utility']],
+];
+
 const BASES = [['suggest', 'Suggestion'], ['deck', 'Un deck'], ['paste', 'Liste'], ['search', 'Recherche']];
 
 /** "1 Watery Grave (RNA) 259 *F*" → { name, quantity } ; comments and blank lines ignored. */
@@ -35,7 +48,7 @@ function merge(list, more) {
 function AddFrom({ initialColors, onAdd }) {
   const [base, setBase] = useState(initialColors ? 'suggest' : 'search');
   const [colors, setColors] = useState(initialColors || '');
-  const [tier, setTier] = useState('opti');
+  const [cycles, setCycles] = useState(new Set(PRESETS[0][1]));
   const [decks, setDecks] = useState(null);
   const [deckId, setDeckId] = useState('');
   const [text, setText] = useState('');
@@ -74,7 +87,8 @@ function AddFrom({ initialColors, onAdd }) {
     }
   }
 
-  const suggest = () => run(async () => (await api(`/land-packs/suggest?colors=${colors}&tier=${tier}`)).cards);
+  const suggest = () => run(async () => (await api(`/land-packs/suggest?colors=${colors}&cycles=${[...cycles].join(',')}`)).cards);
+  const flip = (k) => setCycles((cur) => { const n = new Set(cur); if (n.has(k)) n.delete(k); else n.add(k); return n; });
   const fromDeck = () => run(async () => {
     const d = await api(`/decks/${deckId}`);
     return d.cards.filter((c) => /\bLand\b/.test(String(c.type_line).split(' // ')[0]) && !c.basic && ['main', 'commander'].includes(c.zone))
@@ -100,13 +114,28 @@ function AddFrom({ initialColors, onAdd }) {
               </label>
             ))}
           </div>
+          <div className="flex flex-wrap items-center gap-2 text-xs text-slate-400">
+            Préréglages :
+            {PRESETS.map(([label, keys]) => (
+              <button key={label} type="button" onClick={() => setCycles(new Set(keys))} className="rounded-md border border-white/10 px-2 py-1 text-slate-200 hover:border-gold-500/50">{label}</button>
+            ))}
+            <button type="button" onClick={() => setCycles(new Set())} className="px-1 hover:text-slate-200">Aucun</button>
+          </div>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {CYCLE_GROUPS.map(([group, list]) => (
+              <fieldset key={group}>
+                <legend className="text-[10px] uppercase tracking-[0.12em] text-slate-400 mb-1">{group}</legend>
+                {list.map(([k, label]) => (
+                  <label key={k} className="flex items-center gap-1.5 text-sm text-slate-300">
+                    <input type="checkbox" checked={cycles.has(k)} onChange={() => flip(k)} /> {label}
+                  </label>
+                ))}
+              </fieldset>
+            ))}
+          </div>
           <div className="flex flex-wrap items-center gap-2">
-            <select aria-label="Budget" value={tier} onChange={(e) => setTier(e.target.value)} className="rounded-lg bg-slate-800 border border-edge px-2 py-2 text-sm">
-              <option value="opti">Les plus joués</option>
-              <option value="eco">Éco (≤ 1 €)</option>
-            </select>
-            <button type="button" onClick={suggest} disabled={busy || colors.length < 2} className={btn}>Proposer</button>
-            {colors.length < 2 && <span className="text-xs text-slate-500">Coche au moins 2 couleurs.</span>}
+            <button type="button" onClick={suggest} disabled={busy || !cycles.size} className={btn}>Proposer</button>
+            {colors.length < 2 && <span className="text-xs text-slate-500">Moins de 2 couleurs : seuls les utilitaires incolores sont proposés.</span>}
           </div>
         </>
       )}

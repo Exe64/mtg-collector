@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { redis } from '../src/config/redis.js';
+import { fetchFits } from '../src/services/landPacks.js';
 import { parseDeckText, frontKey } from '../src/services/deckCheck.js';
 import { legalityIssues, buildLandPack } from '../src/services/decks.js';
 
@@ -127,4 +128,11 @@ test('buildLandPack : pack sans doublons, plafond, basiques équilibrés avec l\
   // Incolore → Wastes ; deck déjà plein → rien
   assert.deepEqual(buildLandPack({ format: 'commander', colors: [], lines: [], pack: [] }), [{ name: 'Wastes', quantity: 36 }]);
   assert.deepEqual(buildLandPack({ format: 'modern', colors: ['R'], lines: [land('Mountain', { qty: 24 })], pack }), []);
+});
+
+test('fetchFits : fetchland retenue si ses deux types cherchés sont dans les couleurs', () => {
+  const delta = '{T}, Pay 1 life, Sacrifice Polluted Delta: Search your library for an Island or Swamp card, put it onto the battlefield, then shuffle.';
+  assert.equal(fetchFits(delta, ['U', 'B', 'R']), true);
+  assert.equal(fetchFits(delta, ['U', 'R']), false);
+  assert.equal(fetchFits('Search your library for a basic land card', ['U', 'B']), false);
 });

@@ -2,7 +2,7 @@ import { query } from '../config/db.js';
 import { cached } from './cache.js';
 import * as scryfall from './scryfall.js';
 import { BASIC_LANDS, frontKey } from './deckCheck.js';
-import { COMMANDER_FORMATS, WUBRG, isLand, resolveIds } from './decks.js';
+import { WUBRG, isLand, resolveIds } from './decks.js';
 
 /**
  * Personal land packs: named lists of non-basic lands ([{ name, quantity }]).
@@ -71,24 +71,48 @@ export async function deletePack(userId, id) {
   return rowCount > 0;
 }
 
-// Non-basic lands suggested per identity size (0 to 5 colors), Commander formats; halved elsewhere.
-const NONBASICS = [0, 0, 8, 12, 15, 15];
+// Land cycles offered as starting points (Scryfall `is:` keywords), plus two named lists.
+const COLORED_CYCLES = [
+  'dual', 'shockland', 'triome', 'fastland', 'canopyland', 'pathway', 'bondland',
+  'checkland', 'painland', 'filterland', 'slowland', 'battleland', 'surveilland', 'snarl',
+  'gainland', 'scryland', 'bounceland', 'triland', 'bikeland',
+];
+const NAMED = {
+  utility: ['Command Tower', 'Exotic Orchard', 'Path of Ancestry', 'City of Brass', 'Mana Confluence', 'Reflecting Pool', 'Forbidden Orchard'],
+  colorless: ["Reliquary Tower", "Rogue's Passage", 'Myriad Landscape', 'War Room', 'Ancient Tomb', 'Field of the Dead', "Urza's Saga"],
+};
+export const LAND_CYCLES = new Set([...COLORED_CYCLES, 'fetchland', ...Object.keys(NAMED)]);
+
+const FETCH = /Search your library for an? (Plains|Island|Swamp|Mountain|Forest) or (Plains|Island|Swamp|Mountain|Forest) card/;
+const BASIC_TYPE = { Plains: 'W', Island: 'U', Swamp: 'B', Mountain: 'R', Forest: 'G' };
+/** Fetchland whose searched basic types are all in `colors` (Polluted Delta: Island + Swamp). */
+export function fetchFits(oracle, colors) {
+  const m = String(oracle || '').match(FETCH);
+  return Boolean(m) && [m[1], m[2]].every((t) => colors.includes(BASIC_TYPE[t]));
+}
+
+const named = (names) => names.map((n) => `!"${n}"`).join(' or ');
 
 /**
- * Starting point for a pack: most played non-basic lands (EDHREC order) whose identity has
- * at least 2 of `colors` and no other; Command Tower in Commander formats. tier 'eco': 1 EUR max.
- * → [{ name, quantity }]
+ * Starting point for a pack: every land of the chosen cycles that fits `colors`
+ * (identity within the colors, 2 colors or more; fetchlands by the basic types they search),
+ * legal in `format`, most played first. → [{ name, quantity }]
  */
-export async function suggestPack({ colors, tier, format }) {
+export async function suggestPack({ colors, cycles, format }) {
   const ids = [...WUBRG].filter((c) => colors.includes(c));
-  if (ids.length < 2) return [];
-  const commanderFmt = COMMANDER_FORMATS.has(format);
-  let q = `id<=${ids.join('')} id>1`;
-  if (commanderFmt) q = `(${q}) or !"Command Tower"`;
-  q = `t:land -t:basic (${q})`;
+  const chosen = cycles.filter((c) => LAND_CYCLES.has(c));
+  const multi = ids.length >= 2;
+  const parts = [];
+  const colored = chosen.filter((c) => COLORED_CYCLES.includes(c));
+  if (multi && colored.length) parts.push(`(${colored.map((c) => `is:${c}`).join(' or ')}) id<=${ids.join('')} id>1`);
+  if (multi && chosen.includes('fetchland')) parts.push('is:fetchland');
+  if (multi && chosen.includes('utility')) parts.push(named(NAMED.utility));
+  if (chosen.includes('colorless')) parts.push(named(NAMED.colorless));
+  if (!parts.length) return [];
+  let q = `t:land (${parts.map((x) => `(${x})`).join(' or ')})`;
   if (format !== 'casual') q += ` legal:${format}`;
-  if (tier === 'eco') q += ' eur<=1';
   const data = await cached(`scry:landpack:${q}`, 86400, () => scryfall.searchCards(q, 1, { order: 'edhrec' }));
-  const max = commanderFmt ? NONBASICS[ids.length] : Math.floor(NONBASICS[ids.length] / 2);
-  return (data?.data || []).slice(0, max).map((c) => ({ name: c.name, quantity: 1 }));
+  return (data?.data || [])
+    .filter((c) => !FETCH.test(c.oracle_text || '') || fetchFits(c.oracle_text, ids))
+    .map((c) => ({ name: c.name, quantity: 1 }));
 }

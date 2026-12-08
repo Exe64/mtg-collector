@@ -21,13 +21,13 @@ router.get('/', async (req, res, next) => {
   }
 });
 
-// GET /api/land-packs/suggest?colors=UBR&tier=eco|opti&format=commander  → { cards }
+// GET /api/land-packs/suggest?colors=UBR&cycles=shockland,fetchland&format=commander  → { cards }
 router.get('/suggest', searchLimiter, async (req, res, next) => {
   try {
     const colors = String(req.query.colors || '').toUpperCase();
-    const tier = req.query.tier === 'eco' ? 'eco' : 'opti';
+    const cycles = String(req.query.cycles || '').split(',');
     const format = DECK_FORMATS.includes(req.query.format) ? req.query.format : 'commander';
-    res.json({ cards: await suggestPack({ colors, tier, format }) });
+    res.json({ cards: await suggestPack({ colors, cycles, format }) });
   } catch (err) {
     next(err);
   }
