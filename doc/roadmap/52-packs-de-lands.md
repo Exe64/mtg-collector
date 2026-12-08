@@ -51,7 +51,7 @@ Suggestions jugées incomplètes : il manque les staples (duals, fetchlands…).
 | Budget | gainlands, scrylands, bouncelands, tri-lands, cyclelands |
 | Utilitaires | multicolores (Command Tower, Exotic Orchard, Path of Ancestry, City of Brass, Mana Confluence, Reflecting Pool, Forbidden Orchard ; 2 couleurs et plus) ; incolores (Reliquary Tower, Rogue's Passage, Myriad Landscape, War Room, Ancient Tomb, Field of the Dead, Urza's Saga) |
 
-Fetchlands retenues si leurs 2 types cherchés sont dans les couleurs. Préréglages : Optimisé (Premium + multicolores), Budget (Milieu de gamme + Budget + multicolores). Légalité Commander.
+Fetchlands retenues si elles cherchent au moins une des couleurs (correction après test 25 : en WU, les 7 fetchs Plains/Island). Préréglages : Optimisé (Premium + multicolores), Budget (Milieu de gamme + Budget + multicolores). Légalité Commander.
 
 ## Décisions
 
@@ -117,11 +117,13 @@ Fetchlands retenues si leurs 2 types cherchés sont dans les couleurs. Prérégl
 | 22 | `suggestPack` Grixis, cycle par cycle | Cycles complets | ✅ duals 3, fetchlands 3 (Delta, Mire, Tarn), shocks 3, triome 1 (Xander's Lounge), fastlands 3, canopy 1, pathways 3, bondlands 3, checks 3, pains 3, filters 6, slow 3, battle 3, surveil 3, snarls 3, gain 5, temples 3, bounce 3, tri-land 1, cycle 3, utilitaires 7 + 7 ; 73 au total |
 | 23 | `GET /land-packs/suggest` préréglage Optimisé, UBR | Premium + multicolores | ✅ 27 |
 | 24 | Cycle inconnu / mono-vert avec shocklands | Vide | ✅ 0 / 0 |
-| 25 | UI : onglet Suggestion (cycles, préréglages Optimisé / Budget, Aucun), puis le reste du test 19 | Conforme | ⏳ à vérifier dans l'app |
+| 25 | UI : onglet Suggestion (cycles, préréglages Optimisé / Budget, Aucun), puis le reste du test 19 | Conforme | ❌ fetchlands trop restreintes (WU : seulement Flooded Strand) |
+| 26 | Correction fetchlands (au moins une couleur cherchée) : `npm test` + `suggestPack` fetchland seule | WU : 7 ; UBR : 9 | ✅ WU 7 (Delta, Strand, Rainforest, Heath, Tarn, Flats, Mesa) ; UBR 9 |
+| 27 | UI : reprise du test 25 | Conforme | ⏳ à vérifier dans l'app |
 
 ## Validation
 
-En attente du test 25 (UI) par l'utilisateur.
+En attente du test 27 (UI) par l'utilisateur.
 
 ## Limites connues
 

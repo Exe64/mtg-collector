@@ -85,17 +85,17 @@ export const LAND_CYCLES = new Set([...COLORED_CYCLES, 'fetchland', ...Object.ke
 
 const FETCH = /Search your library for an? (Plains|Island|Swamp|Mountain|Forest) or (Plains|Island|Swamp|Mountain|Forest) card/;
 const BASIC_TYPE = { Plains: 'W', Island: 'U', Swamp: 'B', Mountain: 'R', Forest: 'G' };
-/** Fetchland whose searched basic types are all in `colors` (Polluted Delta: Island + Swamp). */
+/** Fetchland that finds at least one of `colors` (Polluted Delta: Island or Swamp → U or B). */
 export function fetchFits(oracle, colors) {
   const m = String(oracle || '').match(FETCH);
-  return Boolean(m) && [m[1], m[2]].every((t) => colors.includes(BASIC_TYPE[t]));
+  return Boolean(m) && [m[1], m[2]].some((t) => colors.includes(BASIC_TYPE[t]));
 }
 
 const named = (names) => names.map((n) => `!"${n}"`).join(' or ');
 
 /**
  * Starting point for a pack: every land of the chosen cycles that fits `colors`
- * (identity within the colors, 2 colors or more; fetchlands by the basic types they search),
+ * (identity within the colors, 2 colors or more; fetchlands finding at least one of the colors),
  * legal in `format`, most played first. → [{ name, quantity }]
  */
 export async function suggestPack({ colors, cycles, format }) {

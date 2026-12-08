@@ -130,9 +130,10 @@ test('buildLandPack : pack sans doublons, plafond, basiques équilibrés avec l\
   assert.deepEqual(buildLandPack({ format: 'modern', colors: ['R'], lines: [land('Mountain', { qty: 24 })], pack }), []);
 });
 
-test('fetchFits : fetchland retenue si ses deux types cherchés sont dans les couleurs', () => {
+test('fetchFits : fetchland retenue si elle cherche au moins une des couleurs', () => {
   const delta = '{T}, Pay 1 life, Sacrifice Polluted Delta: Search your library for an Island or Swamp card, put it onto the battlefield, then shuffle.';
   assert.equal(fetchFits(delta, ['U', 'B', 'R']), true);
-  assert.equal(fetchFits(delta, ['U', 'R']), false);
+  assert.equal(fetchFits(delta, ['W', 'U']), true);
+  assert.equal(fetchFits(delta, ['R', 'G']), false);
   assert.equal(fetchFits('Search your library for a basic land card', ['U', 'B']), false);
 });
