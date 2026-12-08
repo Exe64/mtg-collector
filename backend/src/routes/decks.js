@@ -11,8 +11,9 @@ import {
 import { ensureCard } from '../services/cards.js';
 import { parseDeckText, fetchMoxfieldDeck, checkDeck } from '../services/deckCheck.js';
 import { namesToWishlist } from '../services/commanders.js';
+import { getPack } from '../services/landPacks.js';
 import {
-  listDecks, getDeck, deckDetail, addCardsByName, decksUsing, printingsOf, landPack,
+  listDecks, getDeck, deckDetail, addCardsByName, decksUsing, printingsOf, landPackPreview,
 } from '../services/decks.js';
 
 const router = Router();
@@ -171,14 +172,15 @@ router.post('/:id/cards', loadDeck, validateBody(deckCardAddSchema), async (req,
   }
 });
 
-// GET /api/decks/:id/land-pack?tier=eco|opti&colors=WUBRG  → aperçu du pack de lands
-router.get('/:id/land-pack', searchLimiter, loadDeck, async (req, res, next) => {
+// GET /api/decks/:id/land-pack?pack=ID  → aperçu du pack sur ce deck (doublons sautés, basiques)
+router.get('/:id/land-pack', loadDeck, async (req, res, next) => {
   try {
-    const tier = req.query.tier === 'eco' ? 'eco' : 'opti';
-    const colors = [...String(req.query.colors || '').toUpperCase()].filter((c) => 'WUBRG'.includes(c));
-    res.json(await landPack(req.user.id, req.deck, { tier, colors }));
+    const packId = String(req.query.pack || '');
+    const pack = /^\d{1,9}$/.test(packId) && await getPack(req.user.id, packId);
+    if (!pack) return res.status(404).json({ error: 'Pack introuvable' });
+    return res.json(await landPackPreview(req.user.id, req.deck, pack));
   } catch (err) {
-    next(err);
+    return next(err);
   }
 });
 

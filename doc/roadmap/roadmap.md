@@ -16,7 +16,7 @@ Backlog consolidé : plans nommés d'après leur issue GitHub (voir `doc/roadmap
 - **[Issue: #51] `#51` — Recherche d'ajout filtrée par l'identité du commandant** 🟢 — Decks Commander : la recherche « Ajouter une carte » respecte l'identité de couleur du commandant (hors zone Commandant).
   [`51-recherche-identite-commandant.md`](51-recherche-identite-commandant.md)
 
-- **[Issue: #52] `#52` — Packs de lands prêts à ajouter** 🟢 — Fiche deck : aperçu puis ajout en un clic d'une base de terrains (Éco / Optimisée) selon l'identité de couleur.
+- **[Issue: #52] `#52` — Packs de lands prêts à ajouter** 🟢 — Packs de lands personnels (page dédiée, 4 bases de départ) ajoutés en un clic depuis la fiche deck, basiques complétés.
   [`52-packs-de-lands.md`](52-packs-de-lands.md)
 
 ---

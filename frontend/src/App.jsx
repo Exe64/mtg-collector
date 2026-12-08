@@ -15,6 +15,7 @@ const Wishlist = lazy(() => import('./pages/Wishlist'));
 const DeckCheck = lazy(() => import('./pages/DeckCheck'));
 const Decks = lazy(() => import('./pages/Decks'));
 const DeckDetail = lazy(() => import('./pages/DeckDetail'));
+const LandPacks = lazy(() => import('./pages/LandPacks'));
 const Commanders = lazy(() => import('./pages/Commanders'));
 const CommanderDetail = lazy(() => import('./pages/CommanderDetail'));
 const Movements = lazy(() => import('./pages/Movements'));
@@ -62,6 +63,7 @@ export default function App() {
         <Route path="wishlist" element={<Wishlist />} />
         <Route path="deck" element={<DeckCheck />} />
         <Route path="decks" element={<Decks />} />
+        <Route path="decks/packs" element={<LandPacks />} />
         <Route path="decks/:id" element={<DeckDetail />} />
         <Route path="commanders" element={<Commanders />} />
         <Route path="commanders/:id" element={<CommanderDetail />} />

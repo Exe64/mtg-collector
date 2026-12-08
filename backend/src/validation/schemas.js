@@ -89,6 +89,14 @@ export const deckCardsBulkSchema = z.object({
   })).min(1).max(100),
 });
 
+export const landPackSchema = z.object({
+  name: z.string().trim().min(1, { message: 'nom requis' }).max(100),
+  cards: z.array(z.object({
+    name: z.string().trim().min(1).max(500),
+    quantity: z.coerce.number().int().min(1).max(99).default(1),
+  })).max(100),
+});
+
 export const deckCardPatchSchema = z.object({
   quantity: z.coerce.number().int().min(1).max(250).optional(),
   zone: z.enum(DECK_ZONES, { message: 'zone invalide' }).optional(),

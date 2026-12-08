@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { Plus, ListChecks } from 'lucide-react';
+import { Plus, ListChecks, Layers } from 'lucide-react';
 import { api } from '../api/client';
 import { artCrop, identityTint } from '../constants';
 import Modal from '../components/ui/Modal';
@@ -146,6 +146,9 @@ export default function Decks() {
         <h1 className="page-title mr-auto">Decks</h1>
         <Link to="/deck" className="flex items-center gap-1.5 text-sm text-slate-300 hover:text-gold-200">
           <ListChecks size={15} /> Vérifier une liste sans l'enregistrer
+        </Link>
+        <Link to="/decks/packs" className="flex items-center gap-1.5 text-sm text-slate-300 hover:text-gold-200">
+          <Layers size={15} /> Packs de lands
         </Link>
         <button type="button" onClick={() => setCreating(true)} className="btn-outline flex items-center gap-1.5">
           <Plus size={15} /> Nouveau deck

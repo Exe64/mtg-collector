@@ -2,7 +2,6 @@ import { query } from '../config/db.js';
 import { BASIC_LANDS, PLAYABLE, frontKey, frontName, checkDeck } from './deckCheck.js';
 import { ensureCard } from './cards.js';
 import * as scryfall from './scryfall.js';
-import { cached } from './cache.js';
 import { cardsByFront } from './commanders.js';
 import { DECK_FORMATS as FORMATS, DECK_ZONES as ZONES } from '../validation/schemas.js';
 // Zones qui comptent dans le deck (taille, possession, coût) ; le « peut-être » n'y entre pas.
@@ -353,60 +352,72 @@ export async function printingsOf(userId, name) {
 
 // --- Packs de lands ----------------------------------------------------------
 
-const WUBRG = 'WUBRG';
+export const WUBRG = 'WUBRG';
 const BASIC_OF = { W: 'Plains', U: 'Island', B: 'Swamp', R: 'Mountain', G: 'Forest', C: 'Wastes' };
-// Non-basic lands per identity size (0 to 5 colors), Commander formats; halved elsewhere.
-const NONBASICS = [0, 0, 8, 12, 15, 15];
-const isLand = (l) => /\bLand\b/.test(String(l.type_line || '').split(' // ')[0]);
+export const isLand = (l) => /\bLand\b/.test(String(l.type_line || '').split(' // ')[0]);
 
-/**
- * Land pack (pure): `candidates` = non-basic land names, most played first.
- * Tops the deck up to 36 lands (Commander formats) or 24, skipping lands already in it;
- * the rest goes to basics, split evenly. → [{ name, quantity }]
- */
-export function buildLandPack({ format, colors, lines, candidates }) {
-  const commanderFmt = COMMANDER_FORMATS.has(format);
-  const counted = lines.filter((l) => COUNTED.has(l.zone));
-  let room = (commanderFmt ? 36 : 24) - counted.filter(isLand).reduce((s, l) => s + l.qty, 0);
-  if (room <= 0) return [];
-  const have = new Set(counted.map((l) => frontKey(l.name)));
-  const max = commanderFmt ? NONBASICS[colors.length] : Math.floor(NONBASICS[colors.length] / 2);
-  const pack = candidates.filter((n) => !have.has(frontKey(n))).slice(0, Math.min(room, max))
-    .map((name) => ({ name, quantity: 1 }));
-  room -= pack.length;
-  const basics = colors.length ? colors : ['C'];
-  basics.forEach((c, i) => {
-    const quantity = Math.floor(room / basics.length) + (i < room % basics.length ? 1 : 0);
-    if (quantity) pack.push({ name: BASIC_OF[c], quantity });
-  });
-  return pack;
+/** Names → Map frontKey -> card id, alternate names and unsynced cards included (Scryfall). */
+export async function resolveIds(userId, names) {
+  const ids = await resolvePrintings(userId, names);
+  await resolveAliases({ query }, userId, names.filter((n) => !ids.has(frontKey(n))), ids);
+  return ids;
 }
 
 /**
- * Land pack preview for a deck. Colors: commander identity, else `colors`.
- * tier 'eco' keeps non-basics at 1 EUR or less. → { colors, cards: [{ name, quantity, owned, eur }] }
+ * Land pack applied to a deck (pure). `pack` = [{ name, quantity }] non-basic lands.
+ * Tops the deck up to 36 lands (Commander formats, one copy each) or 24: pack lands not already in the
+ * deck first, then basics of `colors`, each added to the basic currently fewest in the deck.
+ * → [{ name, quantity }]
  */
-export async function landPack(userId, deck, { tier, colors }) {
-  const lines = await deckLines([deck.id]);
-  const commanders = lines.filter((l) => l.zone === 'commander');
-  const identity = new Set(commanders.length ? commanders.flatMap((l) => l.color_identity) : colors);
-  const ids = [...WUBRG].filter((c) => identity.has(c));
-
-  let found = [];
-  if (ids.length >= 2) {
-    let q = `id<=${ids.join('')} id>1`;
-    if (COMMANDER_FORMATS.has(deck.format)) q = `(${q}) or !"Command Tower"`;
-    q = `t:land -t:basic (${q})`;
-    if (deck.format !== 'casual') q += ` legal:${deck.format}`;
-    if (tier === 'eco') q += ' eur<=1';
-    const data = await cached(`scry:landpack:${q}`, 86400, () => scryfall.searchCards(q, 1, { order: 'edhrec' }));
-    found = data?.data || [];
+export function buildLandPack({ format, colors, lines, pack }) {
+  const singleton = COMMANDER_FORMATS.has(format);
+  const counted = lines.filter((l) => COUNTED.has(l.zone));
+  let room = (singleton ? 36 : 24) - counted.filter(isLand).reduce((s, l) => s + l.qty, 0);
+  if (room <= 0) return [];
+  const have = new Set(counted.map((l) => frontKey(l.name)));
+  const out = [];
+  for (const e of pack) {
+    if (have.has(frontKey(e.name)) || !room) continue;
+    const quantity = Math.min(singleton ? 1 : e.quantity, room);
+    out.push({ name: e.name, quantity });
+    room -= quantity;
   }
-  const price = new Map(found.map((c) => [c.name, c.prices?.eur ? Number(c.prices.eur) : null]));
-  const pack = buildLandPack({ format: deck.format, colors: ids, lines, candidates: found.map((c) => c.name) });
-  const owned = await ownedByName(userId, pack.map((e) => e.name));
+  const basics = (colors.length ? colors : ['C']).map((c) => {
+    const name = BASIC_OF[c];
+    const now = counted.filter((l) => frontKey(l.name) === name.toLowerCase()).reduce((s, l) => s + l.qty, 0);
+    return { name, now, quantity: 0 };
+  });
+  for (; room > 0; room -= 1) {
+    const b = basics.reduce((min, x) => (x.now + x.quantity < min.now + min.quantity ? x : min));
+    b.quantity += 1;
+  }
+  return [...out, ...basics.filter((b) => b.quantity).map(({ name, quantity }) => ({ name, quantity }))];
+}
+
+/** Deck color identity from its commanders, WUBRG order; null without a commander. */
+function deckIdentity(lines) {
+  const commanders = lines.filter((l) => l.zone === 'commander');
+  if (!commanders.length) return null;
+  const ci = new Set(commanders.flatMap((l) => l.color_identity));
+  return [...WUBRG].filter((c) => ci.has(c));
+}
+
+/**
+ * Preview of a land pack on a deck. Basics follow the deck identity, else the pack colors.
+ * → { colors, cards: [{ name, quantity, owned, eur }] }
+ */
+export async function landPackPreview(userId, deck, pack) {
+  const lines = await deckLines([deck.id]);
+  const colors = deckIdentity(lines) || [...pack.colors];
+  const out = buildLandPack({ format: deck.format, colors, lines, pack: pack.cards });
+  const names = out.map((e) => e.name);
+  const [owned, cheapest] = await Promise.all([ownedByName(userId, names), cardsByFront(names.map(frontKey))]);
   return {
-    colors: ids,
-    cards: pack.map((e) => ({ ...e, owned: owned.get(frontKey(e.name)) || 0, eur: price.get(e.name) ?? null })),
+    colors,
+    cards: out.map((e) => ({
+      ...e,
+      owned: owned.get(frontKey(e.name)) || 0,
+      eur: BASIC_LANDS.has(frontKey(e.name)) ? null : cheapest.get(frontKey(e.name))?.eur ?? null,
+    })),
   };
 }
