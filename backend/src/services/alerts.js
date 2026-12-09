@@ -68,11 +68,27 @@ export async function evaluateAlerts() {
      FROM fired
      RETURNING user_id, message`,
   );
-  if (rows.length) {
-    const sent = await pushNotifications(rows);
-    logger.info(`alertes de prix : ${rows.length} déclenchée(s), ${sent} message(s) Discord`);
+  // Prix cible de la wishlist : même principe, un signal par cible (réarmé quand la cible change).
+  const { rows: targets } = await query(
+    `WITH hit AS (
+       UPDATE wishlist w
+       SET target_notified_at = NOW()
+       FROM cards c
+       WHERE w.card_id = c.id AND w.target_notified_at IS NULL AND c.prices_eur <= w.target_eur
+       RETURNING w.user_id, w.card_id, w.target_eur, c.name, c.prices_eur
+     )
+     INSERT INTO notifications (user_id, card_id, type, message)
+     SELECT user_id, card_id, 'wishlist_target',
+            name || ' est à ' || prices_eur || ' € (prix cible ' || target_eur || ' €)'
+     FROM hit
+     RETURNING user_id, message`,
+  );
+  const created = [...rows, ...targets];
+  if (created.length) {
+    const sent = await pushNotifications(created);
+    logger.info(`alertes de prix : ${rows.length} déclenchée(s), ${targets.length} prix cible(s) atteint(s), ${sent} message(s) Discord`);
   }
-  return rows.length;
+  return created.length;
 }
 
 /** Notifications récentes (90 j) + compteur non lues. */
