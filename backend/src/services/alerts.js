@@ -1,6 +1,7 @@
 import { query } from '../config/db.js';
 import { logger } from '../config/logger.js';
 import { ensureCard } from './cards.js';
+import { pushNotifications } from './discord.js';
 
 /** Alertes de prix d'un utilisateur (avec carte + prix courant). */
 export async function listAlerts(userId) {
@@ -45,7 +46,8 @@ export async function deleteAlert(userId, id) {
 /**
  * Évalue toutes les alertes actives contre le prix courant : celles dont le seuil
  * est franchi sont désactivées (one-shot, réarmables) et génèrent une notification.
- * Renvoie le nombre d'alertes déclenchées. Appelé par le job quotidien.
+ * Les notifications créées partent aussi vers Discord (un message par compte muni d'un
+ * webhook). Renvoie le nombre d'alertes déclenchées. Appelé par le job quotidien.
  */
 export async function evaluateAlerts() {
   const { rows } = await query(
@@ -64,9 +66,12 @@ export async function evaluateAlerts() {
             CASE WHEN direction = 'below' THEN 'descendue à ' ELSE 'montée à ' END ||
             prices_eur || ' € (seuil ' || threshold_eur || ' €)'
      FROM fired
-     RETURNING id`,
+     RETURNING user_id, message`,
   );
-  if (rows.length) logger.info(`alertes de prix : ${rows.length} déclenchée(s)`);
+  if (rows.length) {
+    const sent = await pushNotifications(rows);
+    logger.info(`alertes de prix : ${rows.length} déclenchée(s), ${sent} message(s) Discord`);
+  }
   return rows.length;
 }
 
