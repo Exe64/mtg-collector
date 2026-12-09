@@ -86,3 +86,23 @@ test('terrains de base : les clics partent même en quittant la fiche aussitôt'
   await page.goto(deckUrl);
   await expect(page.getByLabel('Nombre de Mountain')).toHaveValue('2');
 });
+
+test('main de départ : 7 cartes du principal, pioche et nouvelle main', async () => {
+  // Deck porté à 10 cartes au principal (2 Lightning Bolt, 1 Steam Vents, 7 Mountain).
+  const saved = page.waitForResponse((r) => /\/api\/decks\/\d+\/cards$/.test(r.url()) && r.request().method() === 'POST');
+  const plus = page.getByRole('button', { name: 'Ajouter un terrain Mountain' });
+  for (let i = 0; i < 5; i += 1) await plus.click();
+  await saved;
+  await expect(page.getByLabel('Nombre de Mountain')).toHaveValue('7');
+
+  await page.getByRole('button', { name: 'Main de départ' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Main de départ' });
+  await expect(dialog.getByRole('listitem')).toHaveCount(7);
+  await expect(dialog.getByRole('status')).toHaveText('7 cartes en main · 3 en bibliothèque (zone Principal)');
+  await dialog.getByRole('button', { name: 'Piocher' }).click();
+  await expect(dialog.getByRole('status')).toHaveText('8 cartes en main · 2 en bibliothèque (zone Principal)');
+  await dialog.getByRole('button', { name: 'Nouvelle main' }).click();
+  await expect(dialog.getByRole('listitem')).toHaveCount(7);
+  await dialog.getByRole('button', { name: 'Fermer' }).click();
+  await expect(dialog).toHaveCount(0);
+});

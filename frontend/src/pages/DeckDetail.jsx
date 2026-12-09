@@ -3,7 +3,7 @@ import {
 } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import {
-  ArrowLeft, Check, Copy, Layers, Pencil, Star, TriangleAlert,
+  ArrowLeft, Check, Copy, Hand, Layers, Pencil, Star, TriangleAlert,
 } from 'lucide-react';
 import { api } from '../api/client';
 import { artCrop } from '../constants';
@@ -18,6 +18,7 @@ import EditDeck from '../components/decks/EditDeck';
 import EditLine from '../components/decks/EditLine';
 import Group from '../components/decks/DeckList';
 import LandPack from '../components/decks/LandPack';
+import SampleHand from '../components/decks/SampleHand';
 import Stats from '../components/decks/Stats';
 
 export default function DeckDetail() {
@@ -30,6 +31,7 @@ export default function DeckDetail() {
   const [editing, setEditing] = useState(null); // ligne en cours d'édition
   const [editDeck, setEditDeck] = useState(false);
   const [landPack, setLandPack] = useState(false);
+  const [hand, setHand] = useState(false);
   const [copied, setCopied] = useState(false);
   const [msg, setMsg] = useState(null);
   const unknown = location.state?.unknown || [];
@@ -168,6 +170,9 @@ export default function DeckDetail() {
           <button type="button" onClick={() => setLandPack(true)} className="btn-outline flex items-center gap-1.5">
             <Layers size={14} /> Pack de lands
           </button>
+          <button type="button" onClick={() => setHand(true)} disabled={!cards.some((c) => c.zone === 'main')} className="btn-outline flex items-center gap-1.5 disabled:opacity-50">
+            <Hand size={14} /> Main de départ
+          </button>
           <button type="button" onClick={copy} disabled={!cards.length} className="btn-outline flex items-center gap-1.5 disabled:opacity-50">
             {copied ? <Check size={14} /> : <Copy size={14} />} {copied ? 'Liste copiée' : 'Copier la liste'}
           </button>
@@ -204,6 +209,7 @@ export default function DeckDetail() {
 
       {editing && <EditLine deckId={id} line={editing} isCover={deck.cover_scryfall_id === editing.scryfall_id} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); load(); }} />}
       {landPack && <LandPack deckId={id} identity={commanderColors} onClose={() => setLandPack(false)} onAdded={() => { setLandPack(false); load(); }} />}
+      {hand && <SampleHand cards={cards} onClose={() => setHand(false)} />}
       {editDeck && <EditDeck deck={deck} onClose={() => setEditDeck(false)} onSaved={() => { setEditDeck(false); load(); }} />}
     </div>
   );
