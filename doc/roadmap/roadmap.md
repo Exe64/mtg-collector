@@ -1,4 +1,4 @@
-# Roadmap Magic Collection Manager
+# Roadmap MTG Collector
 
 > Backlog actif. L'historique détaillé est archivé dans `_archives/`.
 > Dernière mise à jour : 2026-12-09.
@@ -29,17 +29,10 @@ Règles de construction des formats à 60 cartes et tirage d'une main de départ
 
 ---
 
-### [Issue: #54] Documentation alignée sur « MTG Collector » [PRIORITÉ: BASSE] [Complexité: XS] 🟢
-
-Plan : [`54-documentation-nom-mtg-collector.md`](54-documentation-nom-mtg-collector.md)
-
-Un seul nom dans la documentation ; PRODUCT.md complété des écrans et sources ajoutés depuis.
-
-
----
-
 ## Fait
 
+- **[Issue: #54] `#54` — Documentation alignée sur « MTG Collector »** (2026-12-09) 🔵 — Un seul nom dans PRODUCT.md, DESIGN.md, API.md, roadmap.md et les package.json ; PRODUCT.md complété (Decks, Packs de lands, Commandants, Sécurité, EDHREC, Commander Spellbook).
+  [`54-documentation-nom-mtg-collector.md`](done/54-documentation-nom-mtg-collector.md)
 - **[Issue: #53] `#53` — Ajouter des terrains de base à un deck sans galère** (2026-12-09) 🔵 — Nom exact en tête de la recherche de cartes (Mountain n'est plus noyée) ; rangée « Terrains de base » sur la fiche deck : −/+ et nombre par terrain, limités à l'identité du commandant.
   [`53-terrains-de-base-deck.md`](done/53-terrains-de-base-deck.md)
 - **[Issue: #52] `#52` — Packs de lands prêts à ajouter** (2026-12-09) 🔵 — Packs de lands personnels (page dédiée, suggestion par cycles, deck, liste collée, vide) ajoutés en un clic depuis la fiche deck, basiques complétés.
