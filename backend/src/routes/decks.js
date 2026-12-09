@@ -114,9 +114,14 @@ router.get('/:id', loadDeck, async (req, res, next) => {
 router.post('/:id/missing-to-wishlist', loadDeck, async (req, res, next) => {
   try {
     const { cards } = await deckDetail(req.user.id, req.deck);
-    const names = [...new Set(cards.filter((c) => c.missing > 0).map((c) => c.name))];
-    const added = await namesToWishlist(req.user.id, names, `Deck ${req.deck.name}`);
-    res.json({ added, missing: names.length });
+    // `missing` vaut déjà pour le nom entier : deux lignes du même nom portent la même valeur.
+    const wanted = new Map(cards.filter((c) => c.missing > 0).map((c) => [c.name, c.missing]));
+    const added = await namesToWishlist(
+      req.user.id,
+      [...wanted].map(([name, quantity]) => ({ name, quantity })),
+      `Deck ${req.deck.name}`,
+    );
+    res.json({ added, missing: wanted.size });
   } catch (err) {
     next(err);
   }

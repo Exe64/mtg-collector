@@ -278,10 +278,13 @@ router.post('/:oracleId/missing-to-wishlist', async (req, res, next) => {
     if (!found) return res.status(404).json({ error: 'Pas de deck moyen EDHREC pour ce commandant.' });
 
     const { missing } = coverage(found.cards, await ownedFrontNames(req.user.id));
-    const keys = missing.map((m) => frontKey(m.name));
-    if (!keys.length) return res.json({ added: 0, missing: 0 });
-    const added = await namesToWishlist(req.user.id, keys, `Deck ${cmd.name}`);
-    return res.json({ added, missing: keys.length });
+    if (!missing.length) return res.json({ added: 0, missing: 0 });
+    const added = await namesToWishlist(
+      req.user.id,
+      missing.map((m) => ({ name: m.name, quantity: m.qty })),
+      `Deck ${cmd.name}`,
+    );
+    return res.json({ added, missing: missing.length });
   } catch (err) {
     return next(err);
   }

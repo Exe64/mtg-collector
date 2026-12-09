@@ -150,26 +150,42 @@ export function coverage(deck, ownedNames, byFront) {
 }
 
 /**
- * Ajoute en wishlist l'impression la moins chère de chaque nom (face avant), sauf les
- * noms déjà en wishlist quelle que soit l'impression. → nombre de cartes ajoutées.
+ * Ajoute en wishlist l'impression la moins chère de chaque carte voulue ({ name, quantity }),
+ * avec la quantité manquante. Un nom déjà en wishlist, quelle que soit l'impression, n'est pas
+ * ajouté une seconde fois : sa quantité est relevée au besoin, jamais baissée.
+ * → nombre de cartes ajoutées.
  */
-export async function namesToWishlist(userId, names, note) {
-  const keys = [...new Set(names.map(frontKey))];
-  if (!keys.length) return 0;
+export async function namesToWishlist(userId, wanted, note) {
+  const byKey = new Map();
+  for (const { name, quantity = 1 } of wanted) {
+    const k = frontKey(name);
+    byKey.set(k, Math.min(999, Math.max(byKey.get(k) || 0, quantity)));
+  }
+  if (!byKey.size) return 0;
+  const params = [userId, [...byKey.keys()], [...byKey.values()]];
+  // ponytail: un nom présent en wishlist sous deux impressions voit ses deux lignes relevées
+  await query(
+    `UPDATE wishlist w SET quantity = n.qty
+     FROM cards c, unnest($2::text[], $3::int[]) AS n(k, qty)
+     WHERE w.user_id = $1 AND c.id = w.card_id
+       AND lower(split_part(c.name, ' // ', 1)) = n.k AND w.quantity < n.qty`,
+    params,
+  );
   const { rowCount } = await query(
-    `INSERT INTO wishlist (user_id, card_id, note)
-     SELECT $1, x.id, $3 FROM (
+    `INSERT INTO wishlist (user_id, card_id, note, quantity)
+     SELECT $1, x.id, $4, n.qty FROM (
        SELECT DISTINCT ON (lower(split_part(name, ' // ', 1))) id, lower(split_part(name, ' // ', 1)) AS k
        FROM cards
        WHERE lower(split_part(name, ' // ', 1)) = ANY($2::text[])
        ORDER BY lower(split_part(name, ' // ', 1)), legal_commander DESC, COALESCE(prices_eur, prices_eur_foil) ASC NULLS LAST
      ) x
+     JOIN unnest($2::text[], $3::int[]) AS n(k, qty) ON n.k = x.k
      WHERE NOT EXISTS (
        SELECT 1 FROM wishlist w JOIN cards c ON c.id = w.card_id
        WHERE w.user_id = $1 AND lower(split_part(c.name, ' // ', 1)) = x.k
      )
      ON CONFLICT (user_id, card_id) DO NOTHING`,
-    [userId, keys, note],
+    [...params, note],
   );
   return rowCount;
 }

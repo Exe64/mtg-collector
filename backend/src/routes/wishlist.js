@@ -16,11 +16,18 @@ const addSchema = z.object({
   note: z.string().max(2000).nullish(),
 });
 
+const editSchema = z.object({
+  quantity: z.number().int().min(1).max(999).optional(),
+  target_eur: z.number().positive().max(99999999).nullable().optional(),
+  note: z.string().max(2000).nullable().optional(),
+});
+
 // GET /api/wishlist
 router.get('/', async (req, res, next) => {
   try {
     const { rows } = await query(
-      `SELECT w.id, w.note, w.added_at,
+      `SELECT w.id, w.note, w.added_at, w.quantity, w.target_eur,
+              COALESCE(c.prices_eur <= w.target_eur, FALSE) AS target_reached,
               c.scryfall_id, c.name, c.set_code, c.set_name, c.image_uri_small, c.rarity,
               c.prices_eur AS eur
        FROM wishlist w JOIN cards c ON c.id = w.card_id
@@ -28,7 +35,7 @@ router.get('/', async (req, res, next) => {
        ORDER BY c.prices_eur DESC NULLS LAST`,
       [req.user.id],
     );
-    const totalEur = rows.reduce((s, r) => s + (Number(r.eur) || 0), 0);
+    const totalEur = rows.reduce((s, r) => s + (Number(r.eur) || 0) * r.quantity, 0);
     res.json({ items: rows, totalEur: Number(totalEur.toFixed(2)) });
   } catch (err) {
     next(err);
@@ -87,6 +94,28 @@ router.post('/', validateBody(addSchema), async (req, res, next) => {
     res.status(201).json({ id: rows[0].id });
   } catch (err) {
     next(err);
+  }
+});
+
+// PATCH /api/wishlist/:id  { quantity?, target_eur?, note? }
+// Un prix cible modifié réarme son signal (la notification « cible atteinte » ne part qu'une fois).
+router.patch('/:id', validateBody(editSchema), async (req, res, next) => {
+  try {
+    const fields = ['quantity', 'target_eur', 'note'].filter((k) => req.body[k] !== undefined);
+    if (!fields.length) return res.status(400).json({ error: 'Rien à modifier' });
+    const sets = fields.map((k, i) => `${k} = $${i + 3}`);
+    const target = fields.indexOf('target_eur');
+    if (target >= 0) {
+      sets.push(`target_notified_at = CASE WHEN target_eur IS DISTINCT FROM $${target + 3}::numeric THEN NULL ELSE target_notified_at END`);
+    }
+    const { rowCount } = await query(
+      `UPDATE wishlist SET ${sets.join(', ')} WHERE id = $1 AND user_id = $2`,
+      [req.params.id, req.user.id, ...fields.map((k) => req.body[k])],
+    );
+    if (!rowCount) return res.status(404).json({ error: 'Introuvable' });
+    return res.status(204).end();
+  } catch (err) {
+    return next(err);
   }
 });
 
