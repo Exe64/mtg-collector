@@ -7,6 +7,7 @@ import {
   listAlerts, createAlert, deleteAlert,
   listNotifications, markNotificationsRead,
 } from '../services/alerts.js';
+import { DISCORD_WEBHOOK, getWebhook, setWebhook, sendDiscord } from '../services/discord.js';
 
 const router = Router();
 router.use(requireAuth);
@@ -15,6 +16,43 @@ const alertSchema = z.object({
   scryfall_id: z.guid({ message: 'scryfall_id invalide' }),
   direction: z.enum(['below', 'above']),
   threshold_eur: z.coerce.number().positive('seuil > 0'),
+});
+
+const webhookSchema = z.object({
+  url: z.string().regex(DISCORD_WEBHOOK, 'Adresse de webhook Discord attendue (https://discord.com/api/webhooks/…)').nullable(),
+});
+
+// GET /api/alerts/discord  → { configured } (l'adresse, qui vaut droit d'écriture, n'est jamais renvoyée)
+router.get('/discord', async (req, res, next) => {
+  try {
+    res.json({ configured: Boolean(await getWebhook(req.user.id)) });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// PUT /api/alerts/discord  { url | null }  → enregistre ou retire le webhook du compte
+router.put('/discord', validateBody(webhookSchema), async (req, res, next) => {
+  try {
+    await setWebhook(req.user.id, req.body.url);
+    res.status(204).end();
+  } catch (err) {
+    next(err);
+  }
+});
+
+// POST /api/alerts/discord/test  → envoie un message de test au webhook du compte
+router.post('/discord/test', async (req, res, next) => {
+  try {
+    const url = await getWebhook(req.user.id);
+    if (!url) return res.status(400).json({ error: 'Aucun webhook Discord enregistré' });
+    if (!(await sendDiscord(url, 'MTG Collector : envoi de test réussi.'))) {
+      return res.status(502).json({ error: 'Discord a refusé le message. Vérifie l\'adresse du webhook.' });
+    }
+    return res.status(204).end();
+  } catch (err) {
+    return next(err);
+  }
 });
 
 // GET /api/alerts  → alertes de prix de l'utilisateur
