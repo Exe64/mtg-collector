@@ -2,8 +2,8 @@
 plan:
   id: '61'
   name: 61-wishlist-achat.md
-  link: https://github.com/Exe64/mtg-collector/blob/main/doc/roadmap/61-wishlist-achat.md
-status: in-progress
+  link: https://github.com/Exe64/mtg-collector/blob/main/doc/roadmap/done/61-wishlist-achat.md
+status: done
 date: 2026-12-09
 description: >
   Quantité et prix cible par ligne de wishlist, notification quand la cible est
@@ -52,7 +52,7 @@ Une ligne de wishlist ne porte qu'une impression et une note. Ce plan en fait un
 - [x] Étape 2 — Prix cible atteint : notification unique, réarmée au changement de prix cible (S · standard → Sonnet)
 - [x] Étape 3 — Page Wishlist : quantité −/+, prix cible, repère « cible atteinte », « Copier la liste » (M · standard → Sonnet)
 - [x] 🧪 Tests — Rédiger et exécuter la procédure de test
-- [ ] ✅ Validation — Vérifier les résultats des tests et clôturer
+- [x] ✅ Validation — Vérifier les résultats des tests et clôturer
 
 ## Décisions techniques
 
@@ -106,6 +106,7 @@ Auto-check dans le même contexte (pas de vérificateur indépendant) ; la CI Gi
 | 2026-12-10 | T3 frontend (étape 3) | lint propre, 15 tests, build réussi | lint propre, 15 pass, build réussi | ✅ PASS |
 | 2026-12-10 | T4 bout en bout | 7 parcours réussis | 7 passed (20,0 s) | ✅ PASS |
 | 2026-12-10 | Rendu de la page Wishlist (captures 1280 px et 390 px) | quantité −/+, prix cible, repère « Cible atteinte », « Copier la liste » lisibles, sans débordement | conforme aux deux largeurs | ✅ PASS |
+| 2026-12-10 | T5 CI GitHub, commit 8732bb1 (run 48426550822) | 5 jobs en succès | backend, integration, frontend, e2e, updater : success | ✅ PASS |
 
 ## Journal de session
 
@@ -117,3 +118,4 @@ Auto-check dans le même contexte (pas de vérificateur indépendant) ; la CI Gi
 - ✅ Fait : étape 3. Page Wishlist : quantité −/+, prix cible, repère « Cible atteinte », « Copier la liste » (une ligne par nom, impressions regroupées) ; parcours de bout en bout ajouté
 - 📝 Décision prise en cours de route : une carte déjà en wishlist voit sa quantité relevée à la quantité manquante du deck, jamais baissée ni additionnée (deux decks qui veulent chacun un exemplaire donnent 1, pas 2)
 - 📝 Limite connue : le prix cible se compare au prix non foil (`prices_eur`), comme le prix affiché sur la page
+- ✅ Fait : tests et validation, CI verte, plan clôturé

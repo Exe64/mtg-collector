@@ -1,7 +1,7 @@
 # Roadmap MTG Collector
 
 > Backlog actif. L'historique détaillé est archivé dans `_archives/`.
-> Dernière mise à jour : 2026-12-09.
+> Dernière mise à jour : 2026-12-10.
 
 ## Contexte
 
@@ -17,21 +17,17 @@ Backlog consolidé : plans nommés d'après leur issue GitHub (voir `doc/roadmap
 
 Plan : [`62-consultation-hors-ligne.md`](62-consultation-hors-ligne.md)
 
-Copie locale en lecture seule, mise à jour une fois par jour, et écran de recherche utilisable sans réseau. **Dépend de** : #61.
+Copie locale en lecture seule, mise à jour une fois par jour, et écran de recherche utilisable sans réseau.
 
 ---
-
-### [Issue: #61] Wishlist orientée achat [PRIORITÉ: MOYENNE] [Complexité: M] 🟢
-
-Plan : [`61-wishlist-achat.md`](61-wishlist-achat.md)
-
-Quantité, prix cible avec notification, coût estimé par quantité, liste à copier.
 
 
 ---
 
 ## Fait
 
+- **[Issue: #61] `#61` — Wishlist orientée achat** (2026-12-10) 🔵 — Quantité voulue et prix cible par ligne ; notification unique (cloche et Discord) quand le prix cible est atteint, réarmée si la cible change ; coût estimé multiplié par la quantité ; « Manquantes en wishlist » reporte la quantité manquante ; « Copier la liste ».
+  [`61-wishlist-achat.md`](done/61-wishlist-achat.md)
 - **[Issue: #60] `#60` — Alertes de prix vers Discord** (2026-12-09) 🔵 — Webhook Discord par compte (page Alertes, envoi de test) ; après chaque mise à jour des prix, les alertes déclenchées partent en un message par compte ; seules les adresses `https://discord.com/api/webhooks/…` sont acceptées.
   [`60-alertes-prix-discord.md`](done/60-alertes-prix-discord.md)
 - **[Issue: #56] `#56` — Decks hors Commander : règles 60/15/4 et main de départ** (2026-12-09) 🔵 — Formats construits (Standard, Pioneer, Modern, Legacy, Vintage, Pauper, Historic, Timeless, Premodern, Old School, Penny) : 60 cartes minimum, réserve de 15 maximum, 4 exemplaires maximum ; modale « Main de départ » sur la fiche deck (7 cartes du principal, nouvelle main, pioche).

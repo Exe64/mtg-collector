@@ -79,4 +79,4 @@ Seule la coquille de l'application est disponible hors ligne. En boutique ou en 
 
 ### Session 2026-12-09
 - ✅ Fait : cadrage, issue #62 et plan créés
-- 📋 Prochain : étape 1, après clôture de #61
+- 📋 Prochain : étape 1 (#61 clôturé le 2026-12-10)
