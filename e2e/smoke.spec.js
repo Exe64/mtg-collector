@@ -107,6 +107,33 @@ test('main de départ : 7 cartes du principal, pioche et nouvelle main', async (
   await expect(dialog).toHaveCount(0);
 });
 
+test('wishlist : manquantes du deck, quantité, prix cible, liste à copier', async () => {
+  // Il manque au deck 1 Lightning Bolt (2 voulus, 1 possédé) et 1 Steam Vents.
+  await page.getByRole('button', { name: 'Manquantes en wishlist' }).click();
+  await expect(page.getByText('2 carte(s) ajoutée(s) à la wishlist.')).toBeVisible();
+
+  await page.goto('/wishlist');
+  await expect(page.getByText(/Coût estimé : 13\.50 € · 2 exemplaire\(s\), 2 carte\(s\)/)).toBeVisible();
+  const saved = page.waitForResponse((r) => /\/api\/wishlist\/\d+$/.test(r.url()) && r.request().method() === 'PATCH');
+  await page.getByRole('group', { name: 'Quantité voulue de Steam Vents' }).getByRole('button', { name: 'Un exemplaire de plus' }).click();
+  expect((await saved).status()).toBe(204);
+  await expect(page.getByText(/Coût estimé : 25\.50 € · 3 exemplaire\(s\), 2 carte\(s\)/)).toBeVisible();
+
+  const target = page.getByLabel('Prix cible de Lightning Bolt en euros');
+  await target.fill('2');
+  await target.press('Enter');
+  await expect(page.getByText('Cible atteinte · 1.50 €')).toBeVisible();
+
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.getByRole('button', { name: 'Copier la liste' }).click();
+  await expect(page.getByRole('button', { name: 'Liste copiée' })).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('1 Lightning Bolt\n2 Steam Vents');
+
+  await page.reload();
+  await expect(page.getByLabel('Prix cible de Lightning Bolt en euros')).toHaveValue('2.00');
+  await expect(page.getByText(/3 exemplaire\(s\), 2 carte\(s\)/)).toBeVisible();
+});
+
 test('alertes : webhook Discord enregistré, puis retiré', async () => {
   await page.goto('/alerts');
   const field = page.getByLabel('Adresse du webhook');

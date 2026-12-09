@@ -119,7 +119,10 @@ Plafond : 20 000 lignes par import. Mode `replace` transactionnel (rollback en c
 | GET | `/api/wishlist` | — | `{ items[], totalEur }` |
 | GET | `/api/wishlist/movers` | `days?=7` | `{ movers[] }` (variations de prix des cartes en wishlist, baisses en tête) |
 | POST | `/api/wishlist` | `{ scryfall_id, note? }` | `{ id }` |
+| PATCH | `/api/wishlist/:id` | `{ quantity?: 1..999, target_eur?: number \| null, note? }` | `204` (un prix cible modifié réarme son signal) |
 | DELETE | `/api/wishlist/:id` | — | `204` |
+
+Chaque ligne porte `quantity`, `target_eur` et `target_reached` (prix courant ≤ prix cible) ; `totalEur` multiplie le prix par la quantité. Après la MAJ des prix, une cible atteinte crée une notification `wishlist_target`, une seule fois par cible, relayée vers Discord comme les alertes. « Manquantes en wishlist » (decks, commandants) reporte la quantité manquante ; une carte déjà en wishlist voit sa quantité relevée, jamais baissée.
 
 ## Alertes de prix & notifications
 | Méthode | Route | Corps | Réponse |
