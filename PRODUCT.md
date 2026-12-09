@@ -39,7 +39,7 @@ Un outil personnel auto-hébergé, taillé pour une seule collection, qui relie 
 
 ## Capabilities and Constraints
 
-Surfaces existantes : Tableau de bord, Collection, Ajouter, Extensions et détail d'extension, Mouvements de prix, Import/Export, Wishlist, Decks et fiche deck, Packs de lands, Vérif deck, Commandants et fiche commandant, Alertes, Journal, Sécurité (double authentification), Administration (comptes, état système), Connexion et Inscription, plus la modale de détail carte.
+Surfaces existantes : Tableau de bord, Collection, Ajouter, Extensions et détail d'extension, Mouvements de prix, Import/Export, Wishlist, Decks et fiche deck, Packs de lands, Vérif deck, Commandants et fiche commandant, Alertes, Journal, Hors ligne (copie locale de la collection et de la wishlist, consultable sans réseau), Sécurité (double authentification), Administration (comptes, état système), Connexion et Inscription, plus la modale de détail carte.
 
 Contraintes techniques :
 

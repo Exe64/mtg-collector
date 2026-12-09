@@ -4,6 +4,9 @@ import { Routes, Route, Navigate } from 'react-router-dom';
 import { useAuth } from './stores/auth';
 import Layout from './components/ui/Layout';
 import Login from './pages/Login';
+// Import direct : l'écran hors ligne doit s'afficher sans rien demander au réseau.
+import Offline from './pages/Offline';
+import { syncCopy } from './offline';
 
 const Collection = lazy(() => import('./pages/Collection'));
 const Add = lazy(() => import('./pages/Add'));
@@ -40,7 +43,26 @@ function Protected({ children }) {
 
 export default function App() {
   const bootstrap = useAuth((s) => s.bootstrap);
+  const status = useAuth((s) => s.status);
   useEffect(() => { bootstrap(); }, [bootstrap]);
+
+  useEffect(() => {
+    // Réseau revenu pendant la consultation hors ligne : on retente d'ouvrir la session.
+    const onOnline = () => { if (useAuth.getState().status === 'offline') bootstrap(); };
+    // Application rouverte depuis l'arrière-plan (téléphone) : même contrôle des 24 h qu'au démarrage.
+    const onVisible = () => {
+      const { user } = useAuth.getState();
+      if (user && document.visibilityState === 'visible') syncCopy(user.id).catch(() => {});
+    };
+    window.addEventListener('online', onOnline);
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      window.removeEventListener('online', onOnline);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [bootstrap]);
+
+  if (status === 'offline') return <Offline standalone />;
 
   return (
     <Routes>
@@ -72,6 +94,7 @@ export default function App() {
         <Route path="alerts" element={<Alerts />} />
         <Route path="accounts" element={<Accounts />} />
         <Route path="security" element={<Security />} />
+        <Route path="offline" element={<Offline />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

@@ -36,6 +36,7 @@ export default defineConfig({
       workbox: {
         // Précache l'app shell -> chargement offline de l'interface.
         // Pas de cache des réponses /api (données authentifiées, multi-utilisateur).
+        // La copie hors ligne (collection, wishlist) est rangée par l'application : src/offline.js.
         navigateFallback: '/index.html',
         navigateFallbackDenylist: [/^\/api\//],
         // woff2 uniquement (pas les .svg/.ttf/.eot legacy des fonts d'icônes, lourds)
