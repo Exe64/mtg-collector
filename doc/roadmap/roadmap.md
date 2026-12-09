@@ -13,6 +13,28 @@ Backlog consolidé : plans nommés d'après leur issue GitHub (voir `doc/roadmap
 
 ## À faire
 
+### [Issue: #62] Consultation hors ligne de la collection et de la wishlist [PRIORITÉ: HAUTE] [Complexité: M] 🟢
+
+Plan : [`62-consultation-hors-ligne.md`](62-consultation-hors-ligne.md)
+
+Copie locale en lecture seule, mise à jour une fois par jour, et écran de recherche utilisable sans réseau. **Dépend de** : #61.
+
+---
+
+### [Issue: #60] Alertes de prix vers Discord [PRIORITÉ: MOYENNE] [Complexité: S] 🟢
+
+Plan : [`60-alertes-prix-discord.md`](60-alertes-prix-discord.md)
+
+Webhook Discord par compte, envoi de test, un message par job de prix.
+
+---
+
+### [Issue: #61] Wishlist orientée achat [PRIORITÉ: MOYENNE] [Complexité: M] 🟢
+
+Plan : [`61-wishlist-achat.md`](61-wishlist-achat.md)
+
+Quantité, prix cible avec notification, coût estimé par quantité, liste à copier. **Dépend de** : #60.
+
 
 ---
 
