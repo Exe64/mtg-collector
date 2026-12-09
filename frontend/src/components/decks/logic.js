@@ -75,3 +75,21 @@ export function savedDeckText(cards) {
     return lines.length ? [header, ...lines].join('\n') : null;
   }).filter(Boolean).join('\n\n');
 }
+
+/**
+ * Requêtes faisant varier un terrain de base de `delta` exemplaires.
+ * @param {object[]} lines lignes du deck portant ce nom dans la zone Principal
+ * @returns {[string, object][]} [suffixe de /decks/:id/cards, options de requête]
+ */
+export function basicLandOps(lines, name, delta) {
+  // Ajout sur la ligne existante (même impression) ; sinon par nom : impression possédée ou la moins chère.
+  if (delta > 0) return [['', { method: 'POST', body: { ...(lines[0] ? { scryfall_id: lines[0].scryfall_id } : { name }), quantity: delta, zone: 'main' } }]];
+  const ops = [];
+  let left = -delta;
+  for (const l of [...lines].reverse()) {
+    const take = Math.min(l.qty, left);
+    left -= take;
+    if (take) ops.push([`/${l.id}`, take === l.qty ? { method: 'DELETE' } : { method: 'PATCH', body: { quantity: l.qty - take } }]);
+  }
+  return ops;
+}

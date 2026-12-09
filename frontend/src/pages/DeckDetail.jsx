@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import {
-  ArrowLeft, Check, Copy, Image, Layers, Pencil, Search, Star, Trash2, TriangleAlert, X,
+  ArrowLeft, Check, Copy, Image, Layers, Minus, Pencil, Plus, Search, Star, Trash2, TriangleAlert, X,
 } from 'lucide-react';
 import { api } from '../api/client';
 import { artCrop } from '../constants';
@@ -10,13 +10,14 @@ import HoverCard from '../components/ui/HoverCard';
 import Modal from '../components/ui/Modal';
 import { ColorPips, CoverageBar, Mana, eur } from '../components/commanders/parts';
 import {
-  COMMANDER_FORMATS, FORMATS, ZONES, deckStats, formatLabel, groupByType, savedDeckText,
+  COMMANDER_FORMATS, FORMATS, ZONES, basicLandOps, deckStats, formatLabel, groupByType, savedDeckText,
 } from '../components/decks/logic';
 
 const panel = 'bg-slate-800/50 border border-white/[0.06] rounded-xl p-4';
 const field = 'w-full rounded-lg bg-slate-800 border border-edge px-3 py-2 text-sm';
 const h2 = 'text-sm font-semibold text-slate-300 mb-2';
 const modalClass = 'rounded-2xl w-[calc(100%-2rem)] max-w-lg max-h-[90vh] overflow-auto p-4';
+const BASICS = [['W', 'Plains'], ['U', 'Island'], ['B', 'Swamp'], ['R', 'Mountain'], ['G', 'Forest']];
 const COLOR_LABEL = { W: 'Blanc', U: 'Bleu', B: 'Noir', R: 'Rouge', G: 'Vert', C: 'Incolore' };
 
 function CloseButton({ onClose }) {
@@ -353,6 +354,83 @@ function AddCard({ deckId, onAdded, identity }) {
   );
 }
 
+/**
+ * Terrains de base de la zone Principal : −/+ ou nombre saisi, sans passer par la recherche.
+ * Les clics s'accumulent puis partent en une seule requête par terrain.
+ * @param {string|null} identity couleurs du commandant ; null sans commandant, '' s'il est incolore
+ */
+function BasicLands({
+  deckId, cards, identity, onChanged,
+}) {
+  const [pending, setPending] = useState({}); // nom -> écart pas encore envoyé
+  const [saving, setSaving] = useState(null); // écarts en cours d'envoi
+  const [error, setError] = useState(null);
+  let shown = BASICS;
+  if (identity === '') shown = [['C', 'Wastes']];
+  else if (identity !== null) shown = BASICS.filter(([c]) => identity.includes(c));
+
+  useEffect(() => {
+    if (saving || !Object.values(pending).some(Boolean)) return undefined;
+    const t = setTimeout(async () => {
+      setPending({});
+      setSaving(pending);
+      setError(null);
+      try {
+        await Promise.all(Object.entries(pending).flatMap(([name, delta]) => (
+          basicLandOps(cards.filter((l) => l.zone === 'main' && l.name === name), name, delta)
+            .map(([path, opts]) => api(`/decks/${deckId}/cards${path}`, opts))
+        )));
+      } catch (err) {
+        setError(err.message);
+      }
+      await onChanged();
+      setSaving(null);
+    }, 400);
+    // ponytail: quitter la page dans ces 400 ms perd les clics en attente ; envoyer au démontage si ça gêne
+    return () => clearTimeout(t);
+  }, [pending, saving, cards, deckId, onChanged]);
+
+  const bump = (name, delta) => setPending((p) => ({ ...p, [name]: (p[name] || 0) + delta }));
+  const step = 'w-9 h-9 sm:w-7 sm:h-7 flex items-center justify-center rounded-md border border-white/10 text-slate-300 hover:text-slate-50 hover:border-gold-500/50 disabled:opacity-40';
+
+  return (
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 mt-3">
+      <span className="text-[10px] uppercase tracking-[0.12em] text-slate-400">Terrains de base</span>
+      {shown.map(([color, name]) => {
+        const inDeck = cards.reduce((n, l) => (l.zone === 'main' && l.name === name ? n + l.qty : n), 0);
+        const count = inDeck + (saving?.[name] || 0) + (pending[name] || 0);
+        return (
+          <div key={name} role="group" aria-label={name} title={name} className="flex items-center gap-1">
+            <i className={`ms ms-${color.toLowerCase()} ms-cost mr-0.5`} aria-hidden="true" />
+            <button type="button" onClick={() => bump(name, -1)} disabled={count <= 0} aria-label={`Retirer un terrain ${name}`} className={step}>
+              <Minus size={14} />
+            </button>
+            {/* Non contrôlé : la saisie ne part qu'à la sortie du champ (un champ vidé ne retire rien). */}
+            <input
+              key={count}
+              defaultValue={count}
+              inputMode="numeric"
+              aria-label={`Nombre de ${name}`}
+              onFocus={(e) => e.target.select()}
+              onKeyDown={(e) => { if (e.key === 'Enter') e.target.blur(); }}
+              onBlur={(e) => {
+                const n = /^\d+$/.test(e.target.value.trim()) ? Math.min(250, Number(e.target.value)) : count;
+                e.target.value = n;
+                bump(name, n - count);
+              }}
+              className="w-10 rounded-md bg-slate-800 border border-edge px-1 py-1 text-sm text-center"
+            />
+            <button type="button" onClick={() => bump(name, 1)} disabled={count >= 250} aria-label={`Ajouter un terrain ${name}`} className={step}>
+              <Plus size={14} />
+            </button>
+          </div>
+        );
+      })}
+      {error && <p role="alert" className="w-full text-xs text-rose-400">{error}</p>}
+    </div>
+  );
+}
+
 function CardRow({ c, onEdit }) {
   const openCard = useCardModal((s) => s.open);
   const lacking = c.missing > 0;
@@ -457,9 +535,7 @@ export default function DeckDetail() {
   const [msg, setMsg] = useState(null);
   const unknown = location.state?.unknown || [];
 
-  const load = useCallback(() => {
-    api(`/decks/${id}`).then(setD).catch((e) => setError(e.message));
-  }, [id]);
+  const load = useCallback(() => api(`/decks/${id}`).then(setD).catch((e) => setError(e.message)), [id]);
   useEffect(() => { load(); }, [load]);
 
   const zones = useMemo(() => {
@@ -478,6 +554,7 @@ export default function DeckDetail() {
   const { deck, cards, summary, issues } = d;
   const commanders = cards.filter((c) => c.zone === 'commander');
   const identity = [...new Set(commanders.flatMap((c) => c.color_identity))];
+  const commanderColors = commanders.length ? 'WUBRG'.split('').filter((c) => identity.includes(c)).join('') : null;
   const target = COMMANDER_FORMATS.has(deck.format) ? ' / 100' : '';
 
   async function copy() {
@@ -583,6 +660,7 @@ export default function DeckDetail() {
 
       <section className={`${panel} min-w-0`}>
         <AddCard deckId={id} onAdded={load} identity={COMMANDER_FORMATS.has(deck.format) && commanders.length ? identity.join('') : null} />
+        <BasicLands deckId={id} cards={cards} identity={commanderColors} onChanged={load} />
         <div className="flex flex-wrap items-center gap-2 mt-4 mb-3">
           <label className="flex items-center gap-2 text-sm text-slate-300 mr-auto">
             <input type="checkbox" checked={missingOnly} onChange={(e) => setMissingOnly(e.target.checked)} />
@@ -626,7 +704,7 @@ export default function DeckDetail() {
       </p>
 
       {editing && <EditLine deckId={id} line={editing} isCover={deck.cover_scryfall_id === editing.scryfall_id} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); load(); }} />}
-      {landPack && <LandPack deckId={id} identity={commanders.length ? 'WUBRG'.split('').filter((c) => identity.includes(c)).join('') : null} onClose={() => setLandPack(false)} onAdded={() => { setLandPack(false); load(); }} />}
+      {landPack && <LandPack deckId={id} identity={commanderColors} onClose={() => setLandPack(false)} onAdded={() => { setLandPack(false); load(); }} />}
       {editDeck && <EditDeck deck={deck} onClose={() => setEditDeck(false)} onSaved={() => { setEditDeck(false); load(); }} />}
     </div>
   );

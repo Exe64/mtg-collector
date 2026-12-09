@@ -160,6 +160,24 @@ export function toClientCard(raw) {
   };
 }
 
+/**
+ * Scryfall trie par ordre alphabétique : « mountain » noie Mountain derrière Goblin Mountaineer.
+ * Nom exact d'abord, puis noms commençant par le terme, puis le reste (tri stable).
+ * @param {object[]} rawCards cartes Scryfall brutes
+ * @param {string} query requête Scryfall ; ses filtres (id<=r, t:land, -t:basic…) sont ignorés
+ */
+export function nameMatchFirst(rawCards, query) {
+  const term = String(query).split(/\s+/).filter((w) => !/^-|[:<>=]/.test(w)).join(' ')
+    .replace(/["!]/g, '').toLowerCase();
+  if (!term) return rawCards;
+  const rank = (c) => {
+    const names = [c.name, c.printed_name].filter(Boolean).map((n) => n.split(' // ')[0].toLowerCase());
+    if (names.includes(term)) return 0;
+    return names.some((n) => n.startsWith(term)) ? 1 : 2;
+  };
+  return [...rawCards].sort((a, b) => rank(a) - rank(b));
+}
+
 export function dbCardToClient(row) {
   return {
     scryfall_id: row.scryfall_id,

@@ -1,7 +1,7 @@
 # Roadmap Magic Collection Manager
 
 > Backlog actif. L'historique détaillé est archivé dans `_archives/`.
-> Dernière mise à jour : 2026-12-08.
+> Dernière mise à jour : 2026-12-09.
 
 ## Contexte
 
@@ -12,6 +12,12 @@ Backlog consolidé : plans nommés d'après leur issue GitHub (voir `doc/roadmap
 ---
 
 ## À faire
+
+### [Issue: #53] Ajouter des terrains de base à un deck sans galère [PRIORITÉ: MOYENNE] [Complexité: S] 🟢
+
+Plan : [`53-terrains-de-base-deck.md`](53-terrains-de-base-deck.md)
+
+Nom exact en tête de la recherche de cartes ; rangée « Terrains de base » (−/+ et nombre par terrain) sur la fiche deck.
 
 
 ---

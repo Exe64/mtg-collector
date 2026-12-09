@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { deckStats, savedDeckText, groupByType, formatLabel, groupByFormat } from './logic.js';
+import {
+  basicLandOps, deckStats, savedDeckText, groupByType, formatLabel, groupByFormat,
+} from './logic.js';
 
 const card = (name, o = {}) => ({ name, zone: 'main', qty: 1, cmc: 2, colors: ['R'], type_line: 'Instant', ...o });
 
@@ -47,4 +49,14 @@ test('groupByFormat : formats par libellé alphabétique, ordre reçu conservé'
     ['commander', [2]], ['casual', [5]], ['modern', [1, 3]], ['paupercommander', [4]],
   ]);
   assert.deepEqual(groupByFormat([]), []);
+});
+
+test('basicLandOps : ajout sur la ligne existante, retrait depuis la dernière ligne', () => {
+  const lines = [{ id: 1, qty: 3, scryfall_id: 'a' }, { id: 2, qty: 2, scryfall_id: 'b' }];
+  assert.deepEqual(basicLandOps([], 'Mountain', 8), [['', { method: 'POST', body: { name: 'Mountain', quantity: 8, zone: 'main' } }]]);
+  assert.deepEqual(basicLandOps(lines, 'Mountain', 2), [['', { method: 'POST', body: { scryfall_id: 'a', quantity: 2, zone: 'main' } }]]);
+  assert.deepEqual(basicLandOps(lines, 'Mountain', -1), [['/2', { method: 'PATCH', body: { quantity: 1 } }]]);
+  assert.deepEqual(basicLandOps(lines, 'Mountain', -4), [['/2', { method: 'DELETE' }], ['/1', { method: 'PATCH', body: { quantity: 1 } }]]);
+  assert.deepEqual(basicLandOps(lines, 'Mountain', -9), [['/2', { method: 'DELETE' }], ['/1', { method: 'DELETE' }]]);
+  assert.deepEqual(basicLandOps(lines, 'Mountain', 0), []);
 });

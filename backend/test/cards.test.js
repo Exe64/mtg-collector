@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { mapScryfallCard, toClientCard, dbCardToClient } from '../src/services/cards.js';
+import {
+  mapScryfallCard, toClientCard, dbCardToClient, nameMatchFirst,
+} from '../src/services/cards.js';
 
 const RAW = {
   id: 'abc', oracle_id: 'o1', name: 'Lightning Bolt', set: 'm21', set_name: 'Core 2021',
@@ -74,4 +76,21 @@ test('mapScryfallCard : données Commander', () => {
   assert.equal(bare.game_changer, false);
   assert.equal(bare.keywords, null);
   assert.equal(bare.edhrec_rank, null);
+});
+
+test('nameMatchFirst : nom exact, puis préfixe, puis ordre Scryfall', () => {
+  const raw = ['Goblin Mountaineer', 'Madblind Mountain', 'Mountain', 'Mountain Goat', 'Snow-Covered Mountain']
+    .map((name) => ({ name }));
+  const names = (q) => nameMatchFirst(raw, q).map((c) => c.name);
+  const expected = ['Mountain', 'Mountain Goat', 'Goblin Mountaineer', 'Madblind Mountain', 'Snow-Covered Mountain'];
+  assert.deepEqual(names('mountain'), expected);
+  // Les filtres Scryfall ajoutés à la requête ne font pas partie du terme.
+  assert.deepEqual(names('Mountain id<=r -t:basic set:m21'), expected);
+  assert.deepEqual(names('t:land'), raw.map((c) => c.name));
+});
+
+test('nameMatchFirst : nom imprimé (français) et face avant', () => {
+  const raw = [{ name: 'Fire // Ice' }, { name: 'Forest', printed_name: 'Forêt' }, { name: 'Ice // Fire' }];
+  assert.equal(nameMatchFirst(raw, 'forêt')[0].name, 'Forest');
+  assert.equal(nameMatchFirst(raw, 'ice')[0].name, 'Ice // Fire');
 });

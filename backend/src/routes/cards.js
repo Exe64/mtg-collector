@@ -4,7 +4,7 @@ import { query } from '../config/db.js';
 import { requireAuth } from '../middleware/auth.js';
 import { cached } from '../services/cache.js';
 import * as scryfall from '../services/scryfall.js';
-import { toClientCard, dbCardToClient, ensureCard } from '../services/cards.js';
+import { toClientCard, dbCardToClient, ensureCard, nameMatchFirst } from '../services/cards.js';
 import { realSet } from '../services/sets.js';
 
 const router = Router();
@@ -27,7 +27,7 @@ router.get('/search', requireAuth, async (req, res, next) => {
     const data = await cached(key, 3600, () => scryfall.searchCards(scryQuery, page, { unique, order, dir }));
     if (!data) return res.json({ cards: [], total: 0, page: Number(page), hasMore: false });
 
-    let cards = data.data.map(toClientCard);
+    let cards = (unique === 'cards' ? nameMatchFirst(data.data, scryQuery) : data.data).map(toClientCard);
     if (unique === 'prints') {
       // Impressions étrangères de Revised = Foreign White Border (Cardmarket) ; on garde leur visuel
       const foreign3ed = new Map();
