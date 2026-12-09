@@ -2,8 +2,8 @@
 plan:
   id: '53'
   name: 53-terrains-de-base-deck.md
-  link: https://github.com/Exe64/mtg-collector/blob/main/doc/roadmap/53-terrains-de-base-deck.md
-status: active
+  link: https://github.com/Exe64/mtg-collector/blob/main/doc/roadmap/done/53-terrains-de-base-deck.md
+status: done
 date: 2026-12-09
 description: >
   Decks : le nom exact remonte en tête de la recherche de cartes, et une rangée
@@ -50,8 +50,8 @@ Ajouter des terrains de base à un deck (importé ou non) en un geste : la reche
 
 - [x] Backend : nom exact en tête des résultats de `GET /api/cards/search` (XS · standard → Sonnet)
 - [x] Frontend : rangée « Terrains de base » sur la fiche deck (S · standard → Sonnet)
-- [ ] 🧪 Tests
-- [ ] ✅ Validation
+- [x] 🧪 Tests
+- [x] ✅ Validation
 
 ## Tests
 
@@ -68,6 +68,15 @@ Ajouter des terrains de base à un deck (importé ou non) en un geste : la reche
 | 2 | `cd frontend && npm test && npm run lint && npx vite build` | Aucun échec ; `basicLandOps` : ajout par nom ou sur la ligne existante, retrait réparti, suppression à zéro | ✅ 2026-12-09 — 14/14, lint propre, build OK |
 | 3 | Scryfall réel (`unique=cards`, `order=name`, `include_multilingual`) passé dans `nameMatchFirst` pour `mountain`, `mountain id<=r`, `island id<=ub`, `forest`, `plains id<=w`, `swamp`, `wastes id<=c`, `montagne`, `forêt id<=g` | Le terrain de base en 1ʳᵉ position | ✅ 2026-12-09 — 9/9 en tête (avant tri : Mountain 10ᵉ, Swamp 10ᵉ, Forest 8ᵉ) |
 | 4 | Même contrôle avec `mountain id<=u` | Mountain absente (identité du commandant, plan #51) | ✅ 2026-12-09 — absente |
-| 5 | UI : deck importé, taper « mountain » dans « Ajouter une carte » | Mountain en premier résultat | ⏳ à jouer par l'utilisateur |
-| 6 | UI : rangée « Terrains de base » — cliquer + plusieurs fois, saisir un nombre, cliquer − jusqu'à zéro | Le compteur suit aussitôt ; la liste du deck se met à jour ; la ligne disparaît à zéro | ⏳ à jouer par l'utilisateur |
-| 7 | UI : deck avec commandant bicolore, commandant incolore, sans commandant | Seuls les terrains de l'identité ; Wastes ; les 5 | ⏳ à jouer par l'utilisateur |
+| 5 | UI : deck importé, taper « mountain » dans « Ajouter une carte » | Mountain en premier résultat | ✅ validé par l'utilisateur (2026-12-09) |
+| 6 | UI : rangée « Terrains de base » — cliquer + plusieurs fois, saisir un nombre, cliquer − jusqu'à zéro | Le compteur suit aussitôt ; la liste du deck se met à jour ; la ligne disparaît à zéro | ✅ validé par l'utilisateur (2026-12-09) |
+| 7 | UI : deck avec commandant bicolore, commandant incolore, sans commandant | Seuls les terrains de l'identité ; Wastes ; les 5 | ✅ validé par l'utilisateur (2026-12-09) |
+
+## Validation
+
+Validé par l'utilisateur le 2026-12-09 (tests 5 à 7 OK, instance reconstruite sur le commit `a72e817`). Plan clôturé.
+
+## Limites connues
+
+- Quitter la fiche deck dans les 400 ms qui suivent un clic −/+ perd les clics en attente.
+- Dans un deck Commander, la recherche ne propose pas un terrain hors de l'identité du commandant (filtre du plan #51).
