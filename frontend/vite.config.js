@@ -47,7 +47,7 @@ export default defineConfig({
   server: {
     port: 3000,
     proxy: {
-      '/api': 'http://localhost:3001',
+      '/api': process.env.API_URL || 'http://localhost:3001', // API_URL : test de bout en bout (e2e/)
     },
   },
 });

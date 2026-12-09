@@ -88,6 +88,52 @@ jobs:
       - name: Build
         run: npm run build
 
+  # Parcours navigateur (e2e/) : Playwright lance l'API et le frontend sur une base jetable
+  e2e:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: magic_collection
+          POSTGRES_USER: test
+          POSTGRES_PASSWORD: test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U test -d magic_collection"
+          --health-interval 10s --health-timeout 5s --health-retries 5
+      redis:
+        image: redis:8-alpine
+        ports: ['6379:6379']
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s --health-timeout 5s --health-retries 5
+    env:
+      E2E_DATABASE_URL: postgres://test:test@localhost:5432/magic_collection
+      E2E_REDIS_URL: redis://localhost:6379
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: |
+            backend/package-lock.json
+            frontend/package-lock.json
+            e2e/package-lock.json
+      - run: npm ci
+        working-directory: backend
+      - run: npm ci
+        working-directory: frontend
+      - run: npm ci
+        working-directory: e2e
+      - name: Navigateur
+        run: npx playwright install --with-deps chromium
+        working-directory: e2e
+      - name: Tests de bout en bout
+        run: npm test
+        working-directory: e2e
+
   # Agent de mise à jour hôte (deploy/updater/) : lint shell + dry-run avec faux docker compose
   updater:
     runs-on: ubuntu-latest
