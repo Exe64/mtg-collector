@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  useCallback, useEffect, useMemo, useRef, useState,
+} from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import {
   ArrowLeft, Check, Copy, Image, Layers, Minus, Pencil, Plus, Search, Star, Trash2, TriangleAlert, X,
@@ -369,26 +371,39 @@ function BasicLands({
   if (identity === '') shown = [['C', 'Wastes']];
   else if (identity !== null) shown = BASICS.filter(([c]) => identity.includes(c));
 
+  // Écarts en attente et lignes du deck, lisibles au démontage.
+  const queued = useRef({});
+  const lines = useRef(cards);
+  useEffect(() => { queued.current = pending; }, [pending]);
+  useEffect(() => { lines.current = cards; }, [cards]);
+  const send = useCallback((deltas) => Promise.all(Object.entries(deltas).flatMap(([name, delta]) => (
+    basicLandOps(lines.current.filter((l) => l.zone === 'main' && l.name === name), name, delta)
+      .map(([path, opts]) => api(`/decks/${deckId}/cards${path}`, opts))
+  ))), [deckId]);
+
   useEffect(() => {
     if (saving || !Object.values(pending).some(Boolean)) return undefined;
     const t = setTimeout(async () => {
+      queued.current = {};
       setPending({});
       setSaving(pending);
       setError(null);
       try {
-        await Promise.all(Object.entries(pending).flatMap(([name, delta]) => (
-          basicLandOps(cards.filter((l) => l.zone === 'main' && l.name === name), name, delta)
-            .map(([path, opts]) => api(`/decks/${deckId}/cards${path}`, opts))
-        )));
+        await send(pending);
       } catch (err) {
         setError(err.message);
       }
       await onChanged();
       setSaving(null);
     }, 400);
-    // ponytail: quitter la page dans ces 400 ms perd les clics en attente ; envoyer au démontage si ça gêne
     return () => clearTimeout(t);
-  }, [pending, saving, cards, deckId, onChanged]);
+  }, [pending, saving, send, onChanged]);
+
+  // Quitter la fiche avant la fin des 400 ms : les clics en attente partent quand même.
+  // ponytail: fermer l'onglet dans ces 400 ms les perd encore ; `keepalive` sur la requête si ça gêne
+  useEffect(() => () => {
+    if (Object.values(queued.current).some(Boolean)) send(queued.current).catch(() => {});
+  }, [send]);
 
   const bump = (name, delta) => setPending((p) => ({ ...p, [name]: (p[name] || 0) + delta }));
   const step = 'w-9 h-9 sm:w-7 sm:h-7 flex items-center justify-center rounded-md border border-white/10 text-slate-300 hover:text-slate-50 hover:border-gold-500/50 disabled:opacity-40';
