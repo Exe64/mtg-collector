@@ -106,3 +106,21 @@ test('main de départ : 7 cartes du principal, pioche et nouvelle main', async (
   await dialog.getByRole('button', { name: 'Fermer' }).click();
   await expect(dialog).toHaveCount(0);
 });
+
+test('alertes : webhook Discord enregistré, puis retiré', async () => {
+  await page.goto('/alerts');
+  const field = page.getByLabel('Adresse du webhook');
+  await field.fill('https://example.com/api/webhooks/1/x');
+  await page.getByRole('button', { name: 'Enregistrer' }).click();
+  await expect(page.getByRole('status')).toHaveText(/Adresse de webhook Discord attendue/);
+
+  await field.fill('https://discord.com/api/webhooks/123456789/abc-DEF_123');
+  await page.getByRole('button', { name: 'Enregistrer' }).click();
+  await expect(page.getByRole('status')).toHaveText('Webhook enregistré.');
+  await expect(page.getByRole('button', { name: 'Envoyer un test' })).toBeVisible();
+
+  await page.reload();
+  await page.getByRole('button', { name: 'Retirer' }).click();
+  await expect(page.getByRole('status')).toHaveText('Webhook retiré.');
+  await expect(page.getByRole('button', { name: 'Envoyer un test' })).toHaveCount(0);
+});

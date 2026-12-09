@@ -8,6 +8,78 @@ function fmtDate(iso) {
   return new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
+// Webhook Discord du compte : l'adresse vaut droit d'écriture sur le salon, le serveur ne la renvoie jamais.
+function Discord() {
+  const [configured, setConfigured] = useState(false);
+  const [url, setUrl] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [status, setStatus] = useState(null);
+
+  useEffect(() => {
+    api('/alerts/discord').then((d) => setConfigured(d.configured)).catch(() => {});
+  }, []);
+
+  async function run(action, done) {
+    setBusy(true);
+    setStatus(null);
+    try {
+      await action();
+      setStatus({ ok: true, text: done });
+    } catch (err) {
+      setStatus({ ok: false, text: err.message });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function save(e) {
+    e.preventDefault();
+    run(async () => {
+      await api('/alerts/discord', { method: 'PUT', body: { url: url.trim() } });
+      setConfigured(true);
+      setUrl('');
+    }, 'Webhook enregistré.');
+  }
+  const remove = () => run(async () => {
+    await api('/alerts/discord', { method: 'PUT', body: { url: null } });
+    setConfigured(false);
+  }, 'Webhook retiré.');
+  const sendTest = () => run(() => api('/alerts/discord/test', { method: 'POST' }), 'Message de test envoyé.');
+
+  return (
+    <section className="bg-slate-800/50 border border-white/[0.06] rounded-xl p-4">
+      <h2 className="text-sm font-semibold text-slate-300 mb-2">Discord</h2>
+      <p className="text-xs text-slate-400 mb-3">
+        Les alertes déclenchées sont aussi envoyées dans un salon Discord, en un message par mise à jour des prix.
+        Dans Discord : Modifier le salon, Intégrations, Webhooks, puis « Copier l&apos;URL du webhook ».
+      </p>
+      {configured && (
+        <div className="flex flex-wrap items-center gap-2 mb-3">
+          <span className="text-sm text-emerald-400 mr-auto">Webhook enregistré</span>
+          <button type="button" onClick={sendTest} disabled={busy} className="btn-outline disabled:opacity-50">Envoyer un test</button>
+          <button type="button" onClick={remove} disabled={busy} className="rounded-md px-3 py-2 text-sm text-rose-400 hover:text-rose-300 disabled:opacity-50">Retirer</button>
+        </div>
+      )}
+      <form onSubmit={save} className="flex flex-wrap items-end gap-2">
+        <label className="flex-1 min-w-[16rem] text-xs text-slate-400">
+          {configured ? 'Remplacer par une autre adresse' : 'Adresse du webhook'}
+          <input
+            type="url"
+            required
+            value={url}
+            onChange={(e) => setUrl(e.target.value)}
+            placeholder="https://discord.com/api/webhooks/…"
+            autoComplete="off"
+            className="mt-1 w-full rounded-lg bg-slate-800 border border-edge px-3 py-2 text-sm text-slate-100"
+          />
+        </label>
+        <button type="submit" disabled={busy} className="rounded-md bg-indigo-600 hover:bg-indigo-500 text-slate-900 px-4 py-2 text-sm disabled:opacity-50">Enregistrer</button>
+      </form>
+      <p role="status" className={`mt-2 text-xs min-h-4 ${status?.ok ? 'text-emerald-400' : 'text-rose-400'}`}>{status?.text}</p>
+    </section>
+  );
+}
+
 export default function Alerts() {
   const openCard = useCardModal((s) => s.open);
   const [alerts, setAlerts] = useState([]);
@@ -93,6 +165,8 @@ export default function Alerts() {
           </ul>
         )}
       </section>
+
+      <Discord />
     </div>
   );
 }

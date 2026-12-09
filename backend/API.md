@@ -129,8 +129,11 @@ Plafond : 20 000 lignes par import. Mode `replace` transactionnel (rollback en c
 | DELETE | `/api/alerts/:id` | — | `204` |
 | GET | `/api/alerts/notifications` | — | `{ notifications[], unread }` |
 | POST | `/api/alerts/notifications/read` | `{ id? }` | `204` (marque lue(s)) |
+| GET | `/api/alerts/discord` | — | `{ configured }` (l'adresse du webhook n'est jamais renvoyée) |
+| PUT | `/api/alerts/discord` | `{ url \| null }` | `204` ; `400` hors `https://discord.com/api/webhooks/…` |
+| POST | `/api/alerts/discord/test` | — | `204` ; `400` sans webhook ; `502` si Discord refuse |
 
-Les alertes sont évaluées par le job quotidien après la MAJ des prix : seuil franchi → notification + alerte désactivée (one-shot, réarmable). Le sync de prix couvre collection ∪ wishlist ∪ alertes actives.
+Les alertes sont évaluées par le job quotidien après la MAJ des prix : seuil franchi → notification + alerte désactivée (one-shot, réarmable). Les notifications créées partent aussi vers le webhook Discord du compte, s'il en a un : un message par compte et par job. Le sync de prix couvre collection ∪ wishlist ∪ alertes actives.
 
 ## Export
 | Méthode | Route | Params | Réponse |
