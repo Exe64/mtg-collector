@@ -78,4 +78,4 @@ Une ligne de wishlist ne porte qu'une impression et une note. Ce plan en fait un
 
 ### Session 2026-12-09
 - ✅ Fait : cadrage, issue #61 et plan créés
-- 📋 Prochain : étape 1, après clôture de #60
+- 📋 Prochain : étape 1 (#60 clôturé le 2026-12-09)

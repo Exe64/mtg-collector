@@ -21,25 +21,19 @@ Copie locale en lecture seule, mise à jour une fois par jour, et écran de rech
 
 ---
 
-### [Issue: #60] Alertes de prix vers Discord [PRIORITÉ: MOYENNE] [Complexité: S] 🟢
-
-Plan : [`60-alertes-prix-discord.md`](60-alertes-prix-discord.md)
-
-Webhook Discord par compte, envoi de test, un message par job de prix.
-
----
-
 ### [Issue: #61] Wishlist orientée achat [PRIORITÉ: MOYENNE] [Complexité: M] 🟢
 
 Plan : [`61-wishlist-achat.md`](61-wishlist-achat.md)
 
-Quantité, prix cible avec notification, coût estimé par quantité, liste à copier. **Dépend de** : #60.
+Quantité, prix cible avec notification, coût estimé par quantité, liste à copier.
 
 
 ---
 
 ## Fait
 
+- **[Issue: #60] `#60` — Alertes de prix vers Discord** (2026-12-09) 🔵 — Webhook Discord par compte (page Alertes, envoi de test) ; après chaque mise à jour des prix, les alertes déclenchées partent en un message par compte ; seules les adresses `https://discord.com/api/webhooks/…` sont acceptées.
+  [`60-alertes-prix-discord.md`](done/60-alertes-prix-discord.md)
 - **[Issue: #56] `#56` — Decks hors Commander : règles 60/15/4 et main de départ** (2026-12-09) 🔵 — Formats construits (Standard, Pioneer, Modern, Legacy, Vintage, Pauper, Historic, Timeless, Premodern, Old School, Penny) : 60 cartes minimum, réserve de 15 maximum, 4 exemplaires maximum ; modale « Main de départ » sur la fiche deck (7 cartes du principal, nouvelle main, pioche).
   [`56-decks-hors-commander.md`](done/56-decks-hors-commander.md)
 - **[Issue: #55] `#55` — Robustesse des decks et test de bout en bout** (2026-12-09) 🔵 — Noms français reconnus dans les listes collées (import de deck, Vérif deck, packs de lands) ; clics −/+ des terrains de base envoyés en quittant la fiche ; test de bout en bout Playwright (`e2e/`) avec job CI ; `DeckDetail.jsx` découpé en composants.

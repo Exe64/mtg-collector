@@ -2,8 +2,8 @@
 plan:
   id: '60'
   name: 60-alertes-prix-discord.md
-  link: https://github.com/Exe64/mtg-collector/blob/main/doc/roadmap/60-alertes-prix-discord.md
-status: in-progress
+  link: https://github.com/Exe64/mtg-collector/blob/main/doc/roadmap/done/60-alertes-prix-discord.md
+status: done
 date: 2026-12-09
 description: >
   Les notifications créées par le job de prix partent aussi vers un webhook
@@ -50,7 +50,7 @@ Les notifications n'existent que dans l'application : une alerte de prix déclen
 - [x] Étape 2 — Envoi après le job de prix : un message par compte avec les notifications créées (S · standard → Sonnet)
 - [x] Étape 3 — Page Alertes : champ webhook et bouton « Envoyer un test » (S · standard → Sonnet)
 - [x] 🧪 Tests — Rédiger et exécuter la procédure de test
-- [ ] ✅ Validation — Vérifier les résultats des tests et clôturer
+- [x] ✅ Validation — Vérifier les résultats des tests et clôturer
 
 ## Décisions techniques
 
@@ -110,6 +110,7 @@ Auto-check dans le même contexte (pas de vérificateur indépendant) ; la CI Gi
 | 2026-12-09 | T4 bout en bout | 6 parcours réussis | 6 passed (18,1 s) | ✅ PASS |
 | 2026-12-09 | Rendu de la page Alertes (capture 1280 px, webhook enregistré) | section Discord lisible, boutons « Envoyer un test », « Retirer », « Enregistrer » | conforme ; largeur téléphone non capturée | ✅ PASS |
 | 2026-12-09 | T5 vrai point d'accès Discord, faux webhook | `false`, avertissement, pas d'exception | `false` ; « webhook Discord refusé (404) » | ✅ PASS |
+| 2026-12-09 | T6 CI GitHub, commit d092e21 (run 48425203476) | 5 jobs en succès | backend, integration, frontend, e2e, updater : success | ✅ PASS |
 
 ## Journal de session
 
@@ -118,3 +119,5 @@ Auto-check dans le même contexte (pas de vérificateur indépendant) ; la CI Gi
 - ✅ Fait : étapes 1 à 3. Service `discord.js` (forme d'adresse stricte vérifiée à l'enregistrement et à l'envoi, redirections refusées, mentions neutralisées), routes `/api/alerts/discord`, relais depuis `evaluateAlerts`, section Discord de la page Alertes
 - ✅ Fait : parcours de bout en bout ajouté (enregistrement refusé hors forme, enregistré, retiré)
 - 📝 Écart au plan : l'adresse enregistrée n'est jamais renvoyée par l'API (elle vaut droit d'écriture sur le salon) ; la page affiche « Webhook enregistré » et propose de la remplacer
+- ✅ Fait : tests et validation, CI verte, plan clôturé
+- 📋 Reste côté utilisateur : après déploiement, coller un vrai webhook dans la page Alertes et cliquer « Envoyer un test »
