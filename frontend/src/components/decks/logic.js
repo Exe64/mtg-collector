@@ -61,6 +61,20 @@ export function deckStats(cards) {
   return { curve, colors, types };
 }
 
+/**
+ * Bibliothèque mélangée, pour tirer une main : un élément par exemplaire de la zone Principal
+ * (commandants, réserve et « peut-être » n'en font pas partie).
+ * @param {() => number} random source d'aléa dans [0, 1[, remplaçable dans les tests
+ */
+export function shuffledLibrary(cards, random = Math.random) {
+  const library = cards.filter((c) => c.zone === 'main').flatMap((c) => Array(c.qty).fill(c));
+  for (let i = library.length - 1; i > 0; i -= 1) { // Fisher-Yates
+    const j = Math.floor(random() * (i + 1));
+    [library[i], library[j]] = [library[j], library[i]];
+  }
+  return library;
+}
+
 const FINISH_TAGS = { foil: '*F*', etched: '*E*' };
 
 /** Liste texte par sections (Moxfield / MTGO), relisible par l'import (édition, numéro et finition compris). */

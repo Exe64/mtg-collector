@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
-  basicLandOps, deckStats, savedDeckText, groupByType, formatLabel, groupByFormat,
+  basicLandOps, deckStats, savedDeckText, groupByType, formatLabel, groupByFormat, shuffledLibrary,
 } from './logic.js';
 
 const card = (name, o = {}) => ({ name, zone: 'main', qty: 1, cmc: 2, colors: ['R'], type_line: 'Instant', ...o });
@@ -59,4 +59,16 @@ test('basicLandOps : ajout sur la ligne existante, retrait depuis la dernière l
   assert.deepEqual(basicLandOps(lines, 'Mountain', -4), [['/2', { method: 'DELETE' }], ['/1', { method: 'PATCH', body: { quantity: 1 } }]]);
   assert.deepEqual(basicLandOps(lines, 'Mountain', -9), [['/2', { method: 'DELETE' }], ['/1', { method: 'DELETE' }]]);
   assert.deepEqual(basicLandOps(lines, 'Mountain', 0), []);
+});
+
+test('shuffledLibrary : un élément par exemplaire du principal, mélange de Fisher-Yates', () => {
+  const deck = [
+    card('Krenko', { zone: 'commander' }), card('A'), card('B', { qty: 2 }),
+    card('Side', { zone: 'side' }), card('Maybe', { zone: 'maybe' }),
+  ];
+  const names = (random) => shuffledLibrary(deck, random).map((c) => c.name);
+  assert.deepEqual(names(() => 0.999), ['A', 'B', 'B']); // chaque carte échangée avec elle-même
+  assert.deepEqual(names(() => 0), ['B', 'B', 'A']);      // toujours échangée avec la première
+  assert.deepEqual(names().sort(), ['A', 'B', 'B']);      // aléa réel : mêmes exemplaires
+  assert.deepEqual(shuffledLibrary([]), []);
 });
