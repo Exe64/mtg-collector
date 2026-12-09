@@ -2,8 +2,8 @@
 plan:
   id: '62'
   name: 62-consultation-hors-ligne.md
-  link: https://github.com/Exe64/mtg-collector/blob/main/doc/roadmap/62-consultation-hors-ligne.md
-status: in-progress
+  link: https://github.com/Exe64/mtg-collector/blob/main/doc/roadmap/done/62-consultation-hors-ligne.md
+status: done
 date: 2026-12-09
 description: >
   Copie locale en lecture seule de la collection et de la wishlist, mise à jour
@@ -53,7 +53,7 @@ Seule la coquille de l'application est disponible hors ligne. En boutique ou en 
 - [x] Étape 3 — Démarrage sans réseau : écran de recherche hors ligne sur la copie locale, effacée à la déconnexion (M · standard → Sonnet)
 - [x] Étape 4 — Parcours hors ligne ajouté au test de bout en bout (S · standard → Sonnet)
 - [x] 🧪 Tests — Rédiger et exécuter la procédure de test
-- [ ] ✅ Validation — Vérifier les résultats des tests et clôturer
+- [x] ✅ Validation — Vérifier les résultats des tests et clôturer
 
 ## Décisions techniques
 
@@ -119,6 +119,7 @@ Auto-check dans le même contexte (pas de vérificateur indépendant) ; la CI Gi
 | 2026-12-10 | Rendu de l'écran hors ligne, réseau coupé (captures 1280 px et 390 px) | titre, bandeau « Serveur injoignable », date de la copie, recherche, résultat avec version et wishlist | conforme aux deux largeurs, polices comprises | ✅ PASS |
 | 2026-12-10 | T1 backend | 89 tests, lint propre | 89 pass, 0 fail ; « No issues found » | ✅ PASS |
 | 2026-12-10 | T2 frontend | lint propre, 19 tests, build réussi | `eslint src` sans erreur, 19 pass, build réussi | ✅ PASS |
+| 2026-12-10 | T6 CI GitHub, commit cc18c25 (run 48431035088) | 5 jobs en succès | backend, integration, frontend, e2e, updater : success | ✅ PASS |
 
 ## Journal de session
 
@@ -130,3 +131,5 @@ Auto-check dans le même contexte (pas de vérificateur indépendant) ; la CI Gi
 - ✅ Fait : étapes 2 et 3, livrées ensemble (mêmes fichiers). `frontend/src/offline.js` (stockage, fraîcheur, recherche), écran `/offline` (menu Outils, « Hors ligne ») avec date et « Mettre à jour », démarrage sans réseau sur cet écran, retour automatique quand le réseau revient
 - ✅ Fait : étape 4. Parcours hors ligne dans `e2e/smoke.spec.js`, joué sur la version construite servie par `vite preview` (le service worker n'existe pas en mode développement)
 - 📝 Réserve : le premier téléchargement de la journée peut prendre une dizaine de secondes côté serveur quand la table des cartes n'est plus en mémoire ; il se fait en arrière-plan, sans bloquer l'ouverture
+- ✅ Fait : tests et validation, CI verte, plan clôturé
+- 📋 Reste côté utilisateur : après déploiement, installer ou rouvrir l'application sur le téléphone, vérifier la date de la copie dans Outils, « Hors ligne », puis couper le réseau et relancer

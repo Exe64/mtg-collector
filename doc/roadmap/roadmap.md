@@ -13,19 +13,13 @@ Backlog consolidé : plans nommés d'après leur issue GitHub (voir `doc/roadmap
 
 ## À faire
 
-### [Issue: #62] Consultation hors ligne de la collection et de la wishlist [PRIORITÉ: HAUTE] [Complexité: M] 🟢
-
-Plan : [`62-consultation-hors-ligne.md`](62-consultation-hors-ligne.md)
-
-Copie locale en lecture seule, mise à jour une fois par jour, et écran de recherche utilisable sans réseau.
-
----
-
 
 ---
 
 ## Fait
 
+- **[Issue: #62] `#62` — Consultation hors ligne de la collection et de la wishlist** (2026-12-10) 🔵 — Copie locale en lecture seule, mise à jour une fois par jour ; sans réseau, l'application démarre sur un écran de recherche par nom français ou anglais (versions possédées, emplacement, wishlist) ; copie effacée à la déconnexion ; parcours hors ligne dans le test de bout en bout.
+  [`62-consultation-hors-ligne.md`](done/62-consultation-hors-ligne.md)
 - **[Issue: #61] `#61` — Wishlist orientée achat** (2026-12-10) 🔵 — Quantité voulue et prix cible par ligne ; notification unique (cloche et Discord) quand le prix cible est atteint, réarmée si la cible change ; coût estimé multiplié par la quantité ; « Manquantes en wishlist » reporte la quantité manquante ; « Copier la liste ».
   [`61-wishlist-achat.md`](done/61-wishlist-achat.md)
 - **[Issue: #60] `#60` — Alertes de prix vers Discord** (2026-12-09) 🔵 — Webhook Discord par compte (page Alertes, envoi de test) ; après chaque mise à jour des prix, les alertes déclenchées partent en un message par compte ; seules les adresses `https://discord.com/api/webhooks/…` sont acceptées.
