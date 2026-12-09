@@ -24,6 +24,32 @@ export function frontKey(name) {
   return frontName(name).toLowerCase();
 }
 
+// Même clé côté SQL (alias `c` = cards), sur le nom anglais puis sur le nom français.
+export const FRONT = "lower(split_part(c.name, ' // ', 1))";
+const FRONT_FR = "lower(split_part(c.name_fr, ' // ', 1))";
+
+/**
+ * Noms français d'une liste collée → nom anglais. Le nom anglais prime : seuls les noms
+ * absents de la base en anglais sont cherchés en français. → Map frontKey saisi -> nom anglais
+ */
+export async function frenchToEnglish(names, db = { query }) {
+  const keys = [...new Set(names.map(frontKey))];
+  if (!keys.length) return new Map();
+  const en = await db.query(`SELECT DISTINCT ${FRONT} AS k FROM cards c WHERE ${FRONT} = ANY($1::text[])`, [keys]);
+  const known = new Set(en.rows.map((r) => r.k));
+  const rest = keys.filter((k) => !known.has(k));
+  if (!rest.length) return new Map();
+  // ponytail: un nom français partagé par plusieurs cartes (35 cas) donne la plus jouée (rang EDHREC)
+  const { rows } = await db.query(
+    `SELECT DISTINCT ON (${FRONT_FR}) ${FRONT_FR} AS k, c.name
+     FROM cards c
+     WHERE ${FRONT_FR} = ANY($1::text[]) AND ${PLAYABLE}
+     ORDER BY ${FRONT_FR}, c.edhrec_rank ASC NULLS LAST, c.name`,
+    [rest],
+  );
+  return new Map(rows.map((r) => [r.k, r.name]));
+}
+
 // En-têtes de section (Moxfield, MTGO, Arena) → zone du deck ; `null` = section ignorée.
 const SECTIONS = [
   [/^(commanders?)\b/i, 'commander'],

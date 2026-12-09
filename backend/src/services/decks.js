@@ -1,20 +1,20 @@
 import { query } from '../config/db.js';
-import { BASIC_LANDS, PLAYABLE, frontKey, frontName, checkDeck } from './deckCheck.js';
+import {
+  BASIC_LANDS, FRONT, PLAYABLE, frontKey, frontName, checkDeck, frenchToEnglish,
+} from './deckCheck.js';
 import { ensureCard } from './cards.js';
 import * as scryfall from './scryfall.js';
 import { cardsByFront } from './commanders.js';
 import { DECK_FORMATS as FORMATS, DECK_ZONES as ZONES } from '../validation/schemas.js';
 // Zones qui comptent dans le deck (taille, possession, coût) ; le « peut-être » n'y entre pas.
 const COUNTED = new Set(['commander', 'main']);
-const FRONT = "lower(split_part(c.name, ' // ', 1))";
 
 /**
- * Impression par défaut de chaque nom (face avant) : l'exemplaire le plus détenu,
- * sinon la moins chère (jouable, légale en Commander d'abord pour écarter les
+ * Impression par défaut de chaque clé (face avant, nom anglais) : l'exemplaire le plus
+ * détenu, sinon la moins chère (jouable, légale en Commander d'abord pour écarter les
  * versions « Art Series » et surdimensionnées). → Map frontKey -> card id.
  */
-export async function resolvePrintings(userId, names, db = { query }) {
-  const keys = [...new Set(names.map(frontKey))];
+async function printingsByKey(userId, keys, db) {
   if (!keys.length) return new Map();
   const { rows } = await db.query(
     `SELECT DISTINCT ON (${FRONT}) ${FRONT} AS k, c.id
@@ -27,6 +27,21 @@ export async function resolvePrintings(userId, names, db = { query }) {
     [userId, keys],
   );
   return new Map(rows.map((r) => [r.k, r.id]));
+}
+
+/**
+ * Impression par défaut de chaque nom saisi (voir `printingsByKey`). Un nom inconnu en
+ * anglais est cherché en français. → Map frontKey du nom saisi -> card id.
+ */
+export async function resolvePrintings(userId, names, db = { query }) {
+  const keys = [...new Set(names.map(frontKey))];
+  const ids = await printingsByKey(userId, keys, db);
+  const fr = await frenchToEnglish(keys.filter((k) => !ids.has(k)), db);
+  if (fr.size) {
+    const more = await printingsByKey(userId, [...new Set([...fr.values()].map(frontKey))], db);
+    for (const [k, name] of fr) if (more.has(frontKey(name))) ids.set(k, more.get(frontKey(name)));
+  }
+  return ids;
 }
 
 // ponytail: plafond de recherches Scryfall par import ; au-delà, les noms restent « non reconnus ».

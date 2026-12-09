@@ -9,7 +9,9 @@ import {
   deckCreateSchema, deckPatchSchema, deckCardAddSchema, deckCardPatchSchema, deckCardsBulkSchema, DECK_FORMATS,
 } from '../validation/schemas.js';
 import { ensureCard } from '../services/cards.js';
-import { parseDeckText, fetchMoxfieldDeck, checkDeck } from '../services/deckCheck.js';
+import {
+  parseDeckText, fetchMoxfieldDeck, checkDeck, frenchToEnglish, frontKey,
+} from '../services/deckCheck.js';
 import { namesToWishlist } from '../services/commanders.js';
 import { getPack } from '../services/landPacks.js';
 import {
@@ -38,7 +40,9 @@ router.post('/check', searchLimiter, async (req, res, next) => {
     if (!list) return res.status(400).json({ error: 'Fournis une URL Moxfield ou une liste de cartes.' });
     const deckCards = list.cards.filter((c) => c.zone !== 'maybe');
     if (!deckCards.length) return res.status(400).json({ error: 'Aucune carte reconnue dans la liste.' });
-    return res.json(await checkDeck(req.user.id, deckCards));
+    const fr = await frenchToEnglish(deckCards.map((c) => c.name)); // liste collée en français
+    const english = deckCards.map((c) => ({ ...c, name: fr.get(frontKey(c.name)) || c.name }));
+    return res.json(await checkDeck(req.user.id, english));
   } catch (err) {
     return next(err);
   }
