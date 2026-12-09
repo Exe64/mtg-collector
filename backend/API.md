@@ -1,4 +1,4 @@
-# API REST — Magic Collection Manager
+# API REST — MTG Collector
 
 Base : `/api`. Publiques : `/api/auth/login|register|refresh|setup-status` et `/api/health`.
 Toutes les autres exigent l'en-tête `Authorization: Bearer <accessToken>`. Les routes

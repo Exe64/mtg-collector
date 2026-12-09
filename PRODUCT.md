@@ -18,7 +18,7 @@ Trois situations d'usage, toutes fréquentes :
 
 ## Product Purpose
 
-Magic Collection Manager inventorie et valorise une collection Magic: The Gathering. Il répond à trois questions à égalité, aucune ne domine : qu'est-ce que je possède exactement (version, finition, état, emplacement), combien cela vaut et comment la valeur évolue, et que me manque-t-il pour compléter une extension ou un deck.
+MTG Collector inventorie et valorise une collection Magic: The Gathering. Il répond à trois questions à égalité, aucune ne domine : qu'est-ce que je possède exactement (version, finition, état, emplacement), combien cela vaut et comment la valeur évolue, et que me manque-t-il pour compléter une extension ou un deck.
 
 Le succès, c'est un inventaire auquel on peut se fier sans rouvrir les classeurs, et une réponse obtenue en quelques secondes dans chacune des trois situations d'usage.
 
@@ -32,13 +32,14 @@ Un outil personnel auto-hébergé, taillé pour une seule collection, qui relie 
 - Prix mis à jour toutes les 12 h (00:00 et 12:00 UTC) ; synchronisation hebdomadaire du catalogue.
 - Onboarding de masse : scan dans ManaBox, export CSV, import, chaque lot étiqueté à un emplacement physique.
 - Échanges avec Moxfield (import et export CSV, listes de deck collées, fichier `.txt` ou URL) et MTGO.
+- Données Commander issues d'EDHREC (classement, deck moyen, thèmes, variantes) et de Commander Spellbook (combos), mises en cache 7 jours.
 - PWA installable, coquille applicative disponible hors ligne.
 - États de carte selon l'échelle Cardmarket (MT à PO).
 - Interface en français, noms de cartes français disponibles.
 
 ## Capabilities and Constraints
 
-Surfaces existantes : Tableau de bord, Collection, Ajouter, Extensions et détail d'extension, Mouvements de prix, Import/Export, Wishlist, Vérif deck, Alertes, Journal, Administration (comptes, état système), Connexion et Inscription, plus la modale de détail carte.
+Surfaces existantes : Tableau de bord, Collection, Ajouter, Extensions et détail d'extension, Mouvements de prix, Import/Export, Wishlist, Decks et fiche deck, Packs de lands, Vérif deck, Commandants et fiche commandant, Alertes, Journal, Sécurité (double authentification), Administration (comptes, état système), Connexion et Inscription, plus la modale de détail carte.
 
 Contraintes techniques :
 
@@ -53,7 +54,7 @@ Non décidé : ouverture éventuelle à d'autres utilisateurs.
 
 ## Brand Commitments
 
-- Nom : Magic Collection Manager.
+- Nom : MTG Collector.
 - Une illustration de bannière existe (cartes et gemmes).
 - Produit non officiel, sans lien avec Wizards of the Coast.
 

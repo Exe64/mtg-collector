@@ -1,5 +1,5 @@
 ---
-name: Magic Collection Manager
+name: MTG Collector
 description: Inventaire et valorisation d'une collection Magic, zinc chaud et sable doré, dense là où l'on compte, illustré là où l'on parcourt.
 colors:
   zinc-fond: "#18181b"
@@ -136,7 +136,7 @@ components:
     typography: "{typography.body}"
 ---
 
-# Design System: Magic Collection Manager
+# Design System: MTG Collector
 
 ## Overview
 
