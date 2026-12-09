@@ -13,6 +13,28 @@ Backlog consolidé : plans nommés d'après leur issue GitHub (voir `doc/roadmap
 
 ## À faire
 
+### [Issue: #55] Robustesse des decks et test de bout en bout [PRIORITÉ: MOYENNE] [Complexité: M] 🟢
+
+Plan : [`55-robustesse-decks-e2e.md`](55-robustesse-decks-e2e.md)
+
+Noms français reconnus dans les listes collées, clics −/+ des terrains de base jamais perdus, test de bout en bout Playwright avec job CI, `DeckDetail.jsx` découpé en composants.
+
+---
+
+### [Issue: #56] Decks hors Commander : règles 60/15/4 et main de départ [PRIORITÉ: MOYENNE] [Complexité: M] 🟢
+
+Plan : [`56-decks-hors-commander.md`](56-decks-hors-commander.md)
+
+Règles de construction des formats à 60 cartes et tirage d'une main de départ depuis la fiche deck. **Dépend de** : #55.
+
+---
+
+### [Issue: #54] Documentation alignée sur « MTG Collector » [PRIORITÉ: BASSE] [Complexité: XS] 🟢
+
+Plan : [`54-documentation-nom-mtg-collector.md`](54-documentation-nom-mtg-collector.md)
+
+Un seul nom dans la documentation ; PRODUCT.md complété des écrans et sources ajoutés depuis.
+
 
 ---
 
