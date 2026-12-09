@@ -108,6 +108,30 @@ router.get('/set-snapshots', async (req, res, next) => {
   }
 });
 
+// GET /api/collection/offline  → copie compacte pour la consultation hors ligne (plan #62).
+// Une ligne = un tableau de valeurs, dans l'ordre des colonnes des requêtes ci-dessous
+// (le frontend les relit par position : `frontend/src/offline.js`).
+router.get('/offline', async (req, res, next) => {
+  try {
+    const rows = (text) => query({ text, values: [req.user.id], rowMode: 'array' }).then((r) => r.rows);
+    const [collection, wishlist] = await Promise.all([
+      rows(`SELECT c.name, c.name_fr, c.set_code, c.collector_number,
+                   e.finish, e.language, e.condition, e.quantity, e.location
+            FROM collection_entries e JOIN cards c ON c.id = e.card_id
+            WHERE e.user_id = $1
+            ORDER BY c.name, c.set_code, c.collector_number`),
+      rows(`SELECT c.name, c.name_fr, c.set_code, c.collector_number,
+                   w.quantity, w.target_eur::float, c.prices_eur::float
+            FROM wishlist w JOIN cards c ON c.id = w.card_id
+            WHERE w.user_id = $1
+            ORDER BY c.name`),
+    ]);
+    res.json({ at: new Date().toISOString(), user: req.user.id, collection, wishlist });
+  } catch (err) {
+    next(err);
+  }
+});
+
 // GET /api/collection/locations  → { locations: [...] } (emplacements physiques distincts)
 router.get('/locations', async (req, res, next) => {
   try {

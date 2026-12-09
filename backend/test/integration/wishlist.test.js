@@ -111,4 +111,28 @@ test('intégration wishlist : quantité et prix cible', { skip: RUN ? false : 'R
     assert.deepEqual((await push()).body, { added: 0, missing: 3 });
     assert.equal((await line('Lightning Bolt')).quantity, 10);
   });
+
+  await t.test('copie hors ligne : collection et wishlist du compte, en lignes compactes', async () => {
+    await pool.query("UPDATE cards SET name_fr = 'Foudre', set_code = 'tst', collector_number = '7' WHERE scryfall_id = $1", [id(2)]);
+    assert.equal((await api('post', '/api/collection/adjust')
+      .send({ scryfall_id: id(2), delta: 2, finish: 'foil', language: 'fr', location: 'Classeur A' })).status, 200);
+
+    const res = await api('get', '/api/collection/offline');
+    assert.equal(res.status, 200);
+    assert.ok(Date.now() - Date.parse(res.body.at) < 60000);
+    assert.deepEqual(res.body.collection, [['Lightning Bolt', 'Foudre', 'tst', '7', 'foil', 'fr', 'NM', 2, 'Classeur A']]);
+    assert.deepEqual(res.body.wishlist, [
+      ['Lightning Bolt', null, null, null, 10, 5, 1.5],
+      ['Sol Ring', null, null, null, 1, null, 3],
+      ['Steam Vents', null, null, null, 2, null, null],
+    ]);
+
+    // Un autre compte ne reçoit rien de celui-ci.
+    assert.equal((await api('post', '/api/auth/users').send({ email: 'other@test.io', password: 'Password1', display_name: 'Other' })).status, 201);
+    const login = await request(app).post('/api/auth/login').send({ email: 'other@test.io', password: 'Password1' });
+    const other = await request(app).get('/api/collection/offline').set({ Authorization: `Bearer ${login.body.accessToken}` });
+    assert.deepEqual([other.body.collection, other.body.wishlist], [[], []]);
+    assert.notEqual(other.body.user, res.body.user);
+    assert.equal((await request(app).get('/api/collection/offline')).status, 401);
+  });
 });
