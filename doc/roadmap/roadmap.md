@@ -13,24 +13,18 @@ Backlog consolidé : plans nommés d'après leur issue GitHub (voir `doc/roadmap
 
 ## À faire
 
-### [Issue: #55] Robustesse des decks et test de bout en bout [PRIORITÉ: MOYENNE] [Complexité: M] 🟢
-
-Plan : [`55-robustesse-decks-e2e.md`](55-robustesse-decks-e2e.md)
-
-Noms français reconnus dans les listes collées, clics −/+ des terrains de base jamais perdus, test de bout en bout Playwright avec job CI, `DeckDetail.jsx` découpé en composants.
-
----
-
 ### [Issue: #56] Decks hors Commander : règles 60/15/4 et main de départ [PRIORITÉ: MOYENNE] [Complexité: M] 🟢
 
 Plan : [`56-decks-hors-commander.md`](56-decks-hors-commander.md)
 
-Règles de construction des formats à 60 cartes et tirage d'une main de départ depuis la fiche deck. **Dépend de** : #55.
+Règles de construction des formats à 60 cartes et tirage d'une main de départ depuis la fiche deck.
 
 ---
 
 ## Fait
 
+- **[Issue: #55] `#55` — Robustesse des decks et test de bout en bout** (2026-12-09) 🔵 — Noms français reconnus dans les listes collées (import de deck, Vérif deck, packs de lands) ; clics −/+ des terrains de base envoyés en quittant la fiche ; test de bout en bout Playwright (`e2e/`) avec job CI ; `DeckDetail.jsx` découpé en composants.
+  [`55-robustesse-decks-e2e.md`](done/55-robustesse-decks-e2e.md)
 - **[Issue: #54] `#54` — Documentation alignée sur « MTG Collector »** (2026-12-09) 🔵 — Un seul nom dans PRODUCT.md, DESIGN.md, API.md, roadmap.md et les package.json ; PRODUCT.md complété (Decks, Packs de lands, Commandants, Sécurité, EDHREC, Commander Spellbook).
   [`54-documentation-nom-mtg-collector.md`](done/54-documentation-nom-mtg-collector.md)
 - **[Issue: #53] `#53` — Ajouter des terrains de base à un deck sans galère** (2026-12-09) 🔵 — Nom exact en tête de la recherche de cartes (Mountain n'est plus noyée) ; rangée « Terrains de base » sur la fiche deck : −/+ et nombre par terrain, limités à l'identité du commandant.
