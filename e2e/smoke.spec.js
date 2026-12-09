@@ -6,6 +6,8 @@ test.describe.configure({ mode: 'serial' });
 
 const EMAIL = 'e2e@test.io';
 const PASSWORD = 'Password1';
+// Version construite (service worker actif), servie par `vite preview` : voir playwright.config.js.
+const BUILT_URL = `http://127.0.0.1:${process.env.E2E_PREVIEW_PORT || '3902'}`;
 // Résultat de recherche servi à la place de Scryfall (même forme que `toClientCard`).
 const BOLT = {
   scryfall_id: CARDS.bolt, name: 'Lightning Bolt', lang: 'en', colors: ['R'], set: 'tst', set_name: 'Test Set',
@@ -29,11 +31,11 @@ test.beforeAll(async ({ browser }) => {
 
 test.afterAll(() => page.context().close());
 
-async function signIn() {
-  await page.getByLabel('Email').fill(EMAIL);
-  await page.getByLabel('Mot de passe', { exact: true }).fill(PASSWORD);
-  await page.locator('button[type=submit]').click();
-  await expect(page.getByText('Déconnexion')).toBeVisible();
+async function signIn(on = page) {
+  await on.getByLabel('Email').fill(EMAIL);
+  await on.getByLabel('Mot de passe', { exact: true }).fill(PASSWORD);
+  await on.locator('button[type=submit]').click();
+  await expect(on.getByText('Déconnexion')).toBeVisible();
 }
 
 test('premier compte, déconnexion, connexion', async () => {
@@ -150,4 +152,43 @@ test('alertes : webhook Discord enregistré, puis retiré', async () => {
   await page.getByRole('button', { name: 'Retirer' }).click();
   await expect(page.getByRole('status')).toHaveText('Webhook retiré.');
   await expect(page.getByRole('button', { name: 'Envoyer un test' })).toHaveCount(0);
+});
+
+test('hors ligne : démarrage sans réseau sur la copie de l\'appareil', async ({ browser }) => {
+  // Même compte et même base que les parcours précédents : 1 Lightning Bolt possédé, 2 lignes de wishlist.
+  const context = await browser.newContext({ baseURL: BUILT_URL });
+  const app = await context.newPage();
+  try {
+    await app.goto('/login');
+    await signIn(app);
+    await app.goto('/offline');
+    await expect(app.getByText('1 ligne(s) de collection, 2 en wishlist')).toBeVisible();
+    await app.evaluate(() => navigator.serviceWorker.ready);
+
+    await context.setOffline(true);
+    await app.goto('/collection');
+    await expect(app.getByText(/Serveur injoignable/)).toBeVisible();
+    await app.getByLabel('Rechercher dans la copie').fill('foudre');
+    const bolt = app.getByRole('region', { name: 'Résultats' }).getByRole('listitem').filter({ hasText: 'Lightning Bolt' }).first();
+    await expect(bolt).toContainText('1 exemplaire(s)');
+    await expect(bolt).toContainText('TST 1Normale · EN · Near Mint');
+    await expect(bolt).toContainText('En wishlist : 1 voulu(s)');
+    await expect(bolt).toContainText('cible atteinte');
+    await app.getByLabel('Rechercher dans la copie').fill('vents');
+    await expect(app.getByText('Non possédée')).toBeVisible();
+
+    // Réseau revenu : l'application rouvre la session d'elle-même (« Réessayer » fait la même chose à la main).
+    await context.setOffline(false);
+    // Le bouton, pas le texte : l'écran hors ligne contient lui aussi le mot « déconnexion ».
+    await app.getByRole('button', { name: 'Se déconnecter' }).click();
+    await expect(app).toHaveURL(/\/login$/);
+    expect(await app.evaluate(() => caches.has('mtg-offline'))).toBe(false);
+
+    // Déconnecté, sans réseau : plus de copie, donc l'écran de connexion et non la collection.
+    await context.setOffline(true);
+    await app.goto('/collection');
+    await expect(app.getByLabel('Email')).toBeVisible();
+  } finally {
+    await context.close();
+  }
 });

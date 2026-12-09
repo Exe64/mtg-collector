@@ -9,6 +9,8 @@ const API_PORT = process.env.E2E_API_PORT || '3901';
 const WEB_PORT = process.env.E2E_WEB_PORT || '3900';
 const API_URL = `http://127.0.0.1:${API_PORT}`;
 const WEB_URL = `http://127.0.0.1:${WEB_PORT}`;
+// Version construite, servie à part pour le parcours hors ligne (même valeur par défaut dans smoke.spec.js).
+const PREVIEW_PORT = process.env.E2E_PREVIEW_PORT || '3902';
 
 export default defineConfig({
   testDir: '.',
@@ -40,6 +42,14 @@ export default defineConfig({
       command: `npx vite --port ${WEB_PORT} --strictPort --host 127.0.0.1`,
       cwd: '../frontend',
       url: WEB_URL,
+      env: { API_URL },
+    },
+    {
+      // Le service worker n'existe que dans la version construite : sans lui, pas de démarrage sans réseau.
+      command: `npx vite build && npx vite preview --port ${PREVIEW_PORT} --strictPort --host 127.0.0.1`,
+      cwd: '../frontend',
+      url: `http://127.0.0.1:${PREVIEW_PORT}`,
+      timeout: 120000,
       env: { API_URL },
     },
   ],
