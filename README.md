@@ -62,7 +62,8 @@ missing from your collection, next to a three-column decklist.
 
 Per-set completion with missing collector numbers, value owned per set, price
 movements (gains, losses, variations over a period) and price alerts with
-in-app notifications.
+in-app notifications, optionally relayed to a Discord channel through a
+per-account webhook.
 
 ![Set catalogue with completion per set](doc/assets/screenshots/mtg-collector-sets-completion-2.png)
 ![Set completion](doc/assets/screenshots/mtg-collector-set-completion-1.png)
@@ -72,11 +73,12 @@ in-app notifications.
 
 - **Dashboard**: value in EUR and USD, value over time, breakdowns by colour, rarity, condition and type, top 10 cards.
 - **Import / export**: Moxfield, ManaBox (exact match on Scryfall ID) and generic CSV, with a storage-location tag per batch for bulk onboarding.
-- **Wishlist** with estimated cost, and a **journal** of every addition and removal, with undo.
+- **Wishlist** as a buy list: wanted quantity and target price per card, a notification when the target is reached, estimated cost, and a copyable list.
+- **Journal** of every addition and removal, with undo.
 - **Multi-user**: isolated collections per account, accounts created by the admin, optional TOTP two-factor authentication.
 - **Administration**: system status, last syncs and backup, on-demand jobs, global settings, account management.
 - **Updates**: new releases are detected daily and shown to admins with their release notes; one click installs them (backup first, automatic rollback on failure).
-- **PWA**: installable on desktop and mobile, works offline for the app shell.
+- **PWA**: installable on desktop and mobile. A read-only copy of your collection and wishlist is kept on the device and refreshed daily, so you can search it by French or English name without network.
 
 ![Administration page](doc/assets/screenshots/mtg-collector-admin-panel.png)
 
