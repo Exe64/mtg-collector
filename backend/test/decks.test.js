@@ -100,8 +100,34 @@ test('legalityIssues : autres formats, restreintes, légalité inconnue, casual'
   assert.ok(v.some((i) => i.level === 'warn' && /inconnue pour 1/.test(i.message)));
   // Pas de règle Commander hors Commander
   assert.ok(!v.some((i) => /sur 100|commandant/.test(i.message)));
-  assert.deepEqual(legalityIssues('modern', [line('Bolt')]), []);
+  assert.deepEqual(legalityIssues('modern', [line('Bolt', { qty: 4 }), line('Mountain', { qty: 56 })]), []);
   assert.deepEqual(legalityIssues('casual', deck), []);
+});
+
+test('legalityIssues : formats construits (60 au principal, 15 en réserve, 4 exemplaires)', () => {
+  const sixty = [
+    ...Array.from({ length: 10 }, (_, i) => line(`Spell ${i}`, { qty: 4 })),
+    line('Mountain', { qty: 16, type_line: 'Basic Land — Mountain' }),
+    line('Relentless Rats', { qty: 4, oracle_text: 'A deck can have any number of cards named Relentless Rats.' }),
+  ];
+  assert.deepEqual(legalityIssues('modern', sixty), []);
+  // Plus de 60 cartes, terrains de base et cartes à nombre libre au-delà de 4 : rien à signaler
+  const big = [...sixty, line('Mountain', { qty: 8 }), line('Relentless Rats', { qty: 20, oracle_text: 'A deck can have any number of cards named Relentless Rats.' })];
+  assert.deepEqual(legalityIssues('standard', big.map((l) => ({ ...l, legalities: { standard: 'legal' } }))), []);
+
+  const bad = [
+    ...sixty.slice(1),                                   // 56 au principal
+    line('Spell 1', { zone: 'side', qty: 1 }),           // 5e exemplaire, en réserve
+    line('Side Card', { zone: 'side', qty: 15 }),        // réserve à 16, 15 exemplaires d'une carte
+    line('Maybe Card', { zone: 'maybe', qty: 9 }),       // « peut-être » ignoré
+  ];
+  const msgs = Object.fromEntries(legalityIssues('modern', bad).map((i) => [i.message, [i.level, i.cards]]));
+  assert.deepEqual(msgs['56 cartes au principal sur 60 minimum'], ['warn', []]);
+  assert.deepEqual(msgs['16 cartes en réserve sur 15 maximum'], ['error', []]);
+  assert.deepEqual(msgs['Plus de 4 exemplaires (principal et réserve)'], ['error', ['Side Card', 'Spell 1']]);
+  // Brawl et Oathbreaker : contrôle carte par carte seulement
+  assert.deepEqual(legalityIssues('brawl', [line('Bolt', { qty: 9, legalities: { brawl: 'legal' } })]), []);
+  assert.deepEqual(legalityIssues('oathbreaker', [line('Bolt', { qty: 9, legalities: { oathbreaker: 'legal' } })]), []);
 });
 
 test('buildLandPack : pack sans doublons, plafond, basiques équilibrés avec l\'existant', () => {

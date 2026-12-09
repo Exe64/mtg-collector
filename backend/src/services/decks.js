@@ -179,6 +179,10 @@ function ownedPct(needed, owned) {
 
 // Formats à 100 cartes menés par un commandant : règles de construction de Commander.
 export const COMMANDER_FORMATS = new Set(['commander', 'duel', 'predh', 'paupercommander']);
+// Formats construits : 60 cartes minimum, réserve de 15 maximum, 4 exemplaires maximum par carte.
+export const CONSTRUCTED_FORMATS = new Set([
+  'standard', 'pioneer', 'modern', 'legacy', 'vintage', 'pauper', 'historic', 'timeless', 'premodern', 'oldschool', 'penny',
+]);
 
 // Cartes qui autorisent plusieurs exemplaires malgré la règle de l'exemplaire unique.
 const ANY_NUMBER = /deck can have (any number of|up to \w+) cards named/i;
@@ -190,6 +194,7 @@ const isCommanderCard = (l) => {
 /**
  * Contrôles de légalité. Pour tout format : légalité de chaque carte (hors « peut-être »).
  * Commander, Duel, PreDH, Pauper Commander : 100 cartes, exemplaire unique, identité couleur, 1 ou 2 commandants.
+ * Formats construits : 60 cartes minimum au principal, 15 maximum en réserve, 4 exemplaires maximum (principal + réserve).
  * → [{ level: 'error' | 'warn', message, cards: [noms] }]
  */
 export function legalityIssues(format, lines) {
@@ -213,6 +218,16 @@ export function legalityIssues(format, lines) {
   if (byStatus.not_legal.length) push('error', 'Cartes non légales dans ce format', byStatus.not_legal);
   if (byStatus.restricted.length) push('error', 'Cartes restreintes à un exemplaire', byStatus.restricted);
   if (unknown) push('warn', `Légalité inconnue pour ${unknown} carte(s) : relancer la synchro des cartes`);
+
+  if (CONSTRUCTED_FORMATS.has(format)) {
+    const size = (zone) => lines.reduce((n, l) => (l.zone === zone ? n + l.qty : n), 0);
+    const [main, side] = [size('main'), size('side')];
+    if (main < 60) push('warn', `${main} cartes au principal sur 60 minimum`);
+    if (side > 15) push('error', `${side} cartes en réserve sur 15 maximum`);
+    const over = inDeck.filter((l) => qty.get(frontKey(l.name)) > 4
+      && !BASIC_LANDS.has(frontKey(l.name)) && !ANY_NUMBER.test(l.oracle_text || '')).map((l) => l.name);
+    if (over.length) push('error', 'Plus de 4 exemplaires (principal et réserve)', over);
+  }
 
   if (COMMANDER_FORMATS.has(format)) {
     const commanders = counted.filter((l) => l.zone === 'commander');
