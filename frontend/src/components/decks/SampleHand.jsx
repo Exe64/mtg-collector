@@ -21,6 +21,18 @@ export default function SampleHand({ cards, onClose }) {
         <h2 className="font-display text-2xl font-semibold text-slate-50">Main de départ</h2>
         <CloseButton onClose={onClose} />
       </div>
+      {/* Actions au-dessus des cartes : sur téléphone la main dépasse l'écran */}
+      <div className="flex flex-wrap items-center gap-2 mb-3">
+        <p role="status" className="mr-auto text-xs text-slate-400">
+          {plural(hand.length, 'carte')} en main · {left} en bibliothèque (zone Principal)
+        </p>
+        <button type="button" onClick={() => setDrawn((n) => n + 1)} disabled={!left} className="btn-outline flex items-center gap-1.5 disabled:opacity-50">
+          <Plus size={14} /> Piocher
+        </button>
+        <button type="button" onClick={() => { setLibrary(shuffledLibrary(cards)); setDrawn(HAND); }} className="flex items-center gap-1.5 rounded-md bg-indigo-600 hover:bg-indigo-500 text-slate-900 px-4 py-2 text-sm">
+          <Shuffle size={14} /> Nouvelle main
+        </button>
+      </div>
       <ul aria-label="Cartes en main" className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-7 gap-2">
         {hand.map((c, i) => (
           <li key={i}>
@@ -34,17 +46,6 @@ export default function SampleHand({ cards, onClose }) {
           </li>
         ))}
       </ul>
-      <div className="flex flex-wrap items-center gap-2 mt-4">
-        <p role="status" className="mr-auto text-xs text-slate-400">
-          {plural(hand.length, 'carte')} en main · {left} en bibliothèque (zone Principal)
-        </p>
-        <button type="button" onClick={() => setDrawn((n) => n + 1)} disabled={!left} className="btn-outline flex items-center gap-1.5 disabled:opacity-50">
-          <Plus size={14} /> Piocher
-        </button>
-        <button type="button" onClick={() => { setLibrary(shuffledLibrary(cards)); setDrawn(HAND); }} className="flex items-center gap-1.5 rounded-md bg-indigo-600 hover:bg-indigo-500 text-slate-900 px-4 py-2 text-sm">
-          <Shuffle size={14} /> Nouvelle main
-        </button>
-      </div>
     </Modal>
   );
 }
