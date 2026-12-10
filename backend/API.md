@@ -113,7 +113,7 @@ Données externes (API non officielles EDHREC, publique Commander Spellbook) mis
 |---|---|---|---|
 | POST | `/api/import/csv` | `multipart: file, mode=merge\|replace, location?, dryRun?` | `{ imported, skipped, errors[] }` ou `{ dryRun, total, resolvedLocally, needsScryfall, invalid, samples }` |
 
-Plafond : 20 000 lignes par import. Mode `replace` transactionnel (rollback en cas d'échec).
+Plafond : 20 000 lignes et 5 Mo par import (`413` au-delà). 10 imports par quart d'heure ; les aperçus (`dryRun`) ne comptent pas. Mode `replace` transactionnel (rollback en cas d'échec).
 
 ## Wishlist
 | Méthode | Route | Corps | Réponse |

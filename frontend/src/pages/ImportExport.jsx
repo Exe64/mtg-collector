@@ -1,5 +1,8 @@
 import { useState } from 'react';
 import { api, apiDownload } from '../api/client';
+import Modal from '../components/ui/Modal';
+
+const MAX_FILE = 5 * 1024 * 1024; // plafond du backend (routes/import.js)
 
 export default function ImportExport() {
   const [file, setFile] = useState(null);
@@ -10,12 +13,14 @@ export default function ImportExport() {
   const [report, setReport] = useState(null);
   const [preview2, setPreview2] = useState(null);
   const [error, setError] = useState(null);
+  const [replacing, setReplacing] = useState(null); // confirmation du mode Remplacer : { entries, cards }
 
   async function onFile(f) {
     setFile(f);
     setReport(null);
     setError(null);
     if (!f) { setPreview(null); return; }
+    if (f.size > MAX_FILE) setError('Fichier trop volumineux : 5 Mo maximum. Découpe-le en plusieurs lots.');
     const text = await f.text();
     const lines = text.split(/\r?\n/).filter(Boolean);
     setPreview({ header: lines[0], rows: lines.length - 1, sample: lines.slice(1, 4) });
@@ -41,6 +46,18 @@ export default function ImportExport() {
     }
   }
 
+  // « Remplacer » efface toute la collection et un import ne s'annule pas depuis le
+  // Journal : on annonce ce qui va disparaître avant d'envoyer (#63).
+  async function askReplace() {
+    setError(null);
+    try {
+      const { stats } = await api('/collection?pageSize=1');
+      setReplacing({ entries: stats.uniqueCardCount, cards: stats.cardCount });
+    } catch (err) {
+      setError(err.message);
+    }
+  }
+
   async function download(kind) {
     setError(null);
     try {
@@ -53,6 +70,24 @@ export default function ImportExport() {
   return (
     <div className="space-y-6">
       <h1 className="page-title">Import / Export</h1>
+      {replacing && (
+        <Modal onClose={() => setReplacing(null)} label="Remplacer la collection" className="rounded-2xl w-[calc(100%-2rem)] max-w-md p-4">
+          <h2 className="text-sm font-semibold mb-2">Remplacer la collection ?</h2>
+          <p className="text-sm text-slate-300">
+            {replacing.entries > 0
+              ? <>Les <strong>{replacing.entries}</strong> entrées actuelles ({replacing.cards} cartes) seront effacées, avec leurs emplacements, leurs notes et leurs prix d'achat, puis remplacées par le contenu de <span className="text-slate-100">{file?.name}</span>.</>
+              : <>Ta collection est vide : le fichier <span className="text-slate-100">{file?.name}</span> sera simplement importé.</>}
+          </p>
+          {replacing.entries > 0 && <p className="text-xs text-slate-400 mt-2">Un import ne s'annule pas depuis le Journal. Seule une sauvegarde permet de revenir en arrière.</p>}
+          <div className="flex justify-end gap-2 pt-4">
+            <button type="button" onClick={() => setReplacing(null)} className="text-slate-400 text-sm px-3 py-1.5">Annuler</button>
+            <button type="button" onClick={() => { setReplacing(null); doImport(false); }}
+              className="rounded-md bg-rose-700 hover:bg-rose-600 text-white px-4 py-1.5 text-sm">
+              Remplacer la collection
+            </button>
+          </div>
+        </Modal>
+      )}
       {error && <div className="text-sm text-rose-400 bg-rose-950/40 rounded p-2">{error}</div>}
 
       {/* IMPORT */}
@@ -103,7 +138,7 @@ export default function ImportExport() {
             className="rounded-md bg-slate-700 hover:bg-slate-600 disabled:opacity-50 px-4 py-2 text-sm">
             Prévisualiser
           </button>
-          <button type="button" onClick={() => doImport(false)} disabled={!file || busy}
+          <button type="button" onClick={() => (mode === 'replace' ? askReplace() : doImport(false))} disabled={!file || busy}
             className="rounded-md bg-indigo-600 hover:bg-indigo-500 text-slate-900 disabled:opacity-50 px-4 py-2 text-sm">
             {busy ? '…' : 'Importer'}
           </button>

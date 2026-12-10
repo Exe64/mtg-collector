@@ -199,6 +199,17 @@ test('intégration mutations de collection', { skip: RUN ? false : 'RUN_DB_TESTS
     assert.deepEqual([dry.body.resolvedLocally, dry.body.needsScryfall, dry.body.invalid], [1, 1, 1]);
   });
 
+  await t.test('#63 import : les aperçus ne comptent pas dans la limite, fichier trop gros → 413 lisible', async () => {
+    const dryRun = () => api('post', '/api/import/csv').field('dryRun', '1').attach('file', Buffer.from('Name,Quantity\nTest Elf,1\n'), 'c.csv');
+    // La limite est de 10 imports par quart d'heure : 12 aperçus de suite passent tous.
+    const statuses = [];
+    for (let i = 0; i < 12; i += 1) statuses.push((await dryRun()).status); // eslint-disable-line no-await-in-loop
+    assert.deepEqual([...new Set(statuses)], [200]);
+    const big = await api('post', '/api/import/csv').field('dryRun', '1').attach('file', Buffer.alloc(5 * 1024 * 1024 + 1, 'a'), 'big.csv');
+    assert.equal(big.status, 413);
+    assert.match(big.body.error, /5 Mo/);
+  });
+
   await t.test('syncCollectionPrices : un lot Scryfall → prix mis à jour + historique du jour', async () => {
     const { syncCollectionPrices } = await import('../../src/services/priceSync.js');
     const realFetch = globalThis.fetch;

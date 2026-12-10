@@ -14,8 +14,11 @@ export const globalLimiter = rateLimit(opts(60 * 1000, 300));
 // Proxy Scryfall (recherche + autocomplétion) : protège la clé/IP Scryfall.
 export const searchLimiter = rateLimit(opts(60 * 1000, 90));
 
-// Imports CSV : rares et coûteux (résolution Scryfall en masse).
-export const importLimiter = rateLimit(opts(15 * 60 * 1000, 10));
+// Imports CSV : rares et coûteux (résolution Scryfall en masse). Les aperçus (dryRun)
+// ne comptent pas : on en fait un par lot avant chaque import. À monter après multer,
+// le champ `dryRun` n'étant lisible qu'une fois le formulaire décodé.
+export const isDryRun = (req) => ['true', '1'].includes(req.body?.dryRun);
+export const importLimiter = rateLimit({ ...opts(15 * 60 * 1000, 10), skip: isDryRun });
 
 // Exports (génération PDF surtout) : coûteux en CPU.
 export const exportLimiter = rateLimit(opts(60 * 1000, 20));

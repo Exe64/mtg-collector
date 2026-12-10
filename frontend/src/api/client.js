@@ -45,7 +45,8 @@ export async function api(path, { method = 'GET', body, _retry = false } = {}) {
   if (res.status === 204) return null;
 
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || `Erreur ${res.status}`);
+  // 413 : peut venir du proxy (page HTML, pas de message JSON).
+  if (!res.ok) throw new Error(data.error || (res.status === 413 ? 'Fichier trop volumineux' : `Erreur ${res.status}`));
   return data;
 }
 

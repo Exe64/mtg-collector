@@ -19,7 +19,7 @@ import landPacksRoutes from './routes/landPacks.js';
 import commandersRoutes from './routes/commanders.js';
 import alertsRoutes from './routes/alerts.js';
 import adminRoutes from './routes/admin.js';
-import { globalLimiter, searchLimiter, importLimiter, exportLimiter } from './middleware/limiters.js';
+import { globalLimiter, searchLimiter, exportLimiter } from './middleware/limiters.js';
 
 const app = express();
 
@@ -60,7 +60,7 @@ app.use('/api/auth', authRoutes);
 app.use('/api/cards', searchLimiter, cardsRoutes);
 app.use('/api/sets', setsRoutes);
 app.use('/api/collection', collectionRoutes);
-app.use('/api/import', importLimiter, importRoutes);
+app.use('/api/import', importRoutes); // limite posée dans la route, après décodage du formulaire
 app.use('/api/export', exportLimiter, exportRoutes);
 app.use('/api/wishlist', wishlistRoutes);
 app.use('/api/decks', decksRoutes);
