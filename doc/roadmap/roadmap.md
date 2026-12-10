@@ -13,14 +13,6 @@ Backlog consolidé : plans nommés d'après leur issue GitHub (voir `doc/roadmap
 
 ## À faire
 
-### [Issue: #63] Corrections d'inventaire et de prix [PRIORITÉ: HAUTE] [Complexité: M] 🟢
-
-Plan : [`63-corrections-inventaire-prix.md`](63-corrections-inventaire-prix.md)
-
-Huit défauts : bouton − qui ne retire rien sur une carte rangée, import (« Remplacer » sans confirmation, plafond de 1 Mo, aperçus comptés), journal hors transaction, alertes sur la seule cote non-foil, appels Scryfall sans délai ni reprise, groupes de collection tronqués à 500 lignes, pourcentage de complétion incohérent.
-
----
-
 ### [Issue: #64] Exploitation : suivi des jobs, mot de passe, test de restauration, CI sur la pile complète [PRIORITÉ: HAUTE] [Complexité: M] 🟢
 
 Plan : [`64-exploitation-jobs-sauvegardes-ci.md`](64-exploitation-jobs-sauvegardes-ci.md)
@@ -56,6 +48,8 @@ Confirmations dans la fenêtre de l'application, icônes Lucide à la place des 
 
 ## Fait
 
+- **[Issue: #63] `#63` — Corrections d'inventaire et de prix** (2026-12-10) 🔵 — Bouton − qui retire sur la variante réellement possédée (liste de choix s'il y en a plusieurs) ; import : confirmation avant « Remplacer », fichiers jusqu'à 5 Mo, aperçus hors limite de requêtes ; ajout et suppression écrits avec leur ligne de journal ; alertes et prix cibles sur la cote foil des impressions foil uniquement ; appels Scryfall avec délai maximal et nouvelles tentatives, lot en échec écarté et compté ; groupes de collection chargés en entier à la demande ; même pourcentage de complétion sur la tuile et le détail d'une extension.
+  [`63-corrections-inventaire-prix.md`](done/63-corrections-inventaire-prix.md)
 - **[Issue: #62] `#62` — Consultation hors ligne de la collection et de la wishlist** (2026-12-10) 🔵 — Copie locale en lecture seule, mise à jour une fois par jour ; sans réseau, l'application démarre sur un écran de recherche par nom français ou anglais (versions possédées, emplacement, wishlist) ; copie effacée à la déconnexion ; parcours hors ligne dans le test de bout en bout.
   [`62-consultation-hors-ligne.md`](done/62-consultation-hors-ligne.md)
 - **[Issue: #61] `#61` — Wishlist orientée achat** (2026-12-10) 🔵 — Quantité voulue et prix cible par ligne ; notification unique (cloche et Discord) quand le prix cible est atteint, réarmée si la cible change ; coût estimé multiplié par la quantité ; « Manquantes en wishlist » reporte la quantité manquante ; « Copier la liste ».
