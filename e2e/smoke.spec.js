@@ -163,7 +163,7 @@ test('terrains de base : les clics partent même en quittant la fiche aussitôt'
   await expect(page.getByLabel('Nombre de Mountain')).toHaveValue('2');
 });
 
-test('main de départ : 7 cartes du principal, pioche et nouvelle main', async () => {
+test('main de départ : 7 cartes du principal, terrains comptés, pioche, mulligan et nouvelle main', async () => {
   // Deck porté à 10 cartes au principal (2 Lightning Bolt, 1 Steam Vents, 7 Mountain).
   const saved = page.waitForResponse((r) => /\/api\/decks\/\d+\/cards$/.test(r.url()) && r.request().method() === 'POST');
   const plus = page.getByRole('button', { name: 'Ajouter un terrain Mountain' });
@@ -173,14 +173,100 @@ test('main de départ : 7 cartes du principal, pioche et nouvelle main', async (
 
   await page.getByRole('button', { name: 'Main de départ' }).click();
   const dialog = page.getByRole('dialog', { name: 'Main de départ' });
+  const status = dialog.getByRole('status');
+  const landsInHand = () => dialog.getByRole('listitem').filter({ hasText: /Mountain|Steam Vents/ }).count();
   await expect(dialog.getByRole('listitem')).toHaveCount(7);
-  await expect(dialog.getByRole('status')).toHaveText('7 cartes en main · 3 en bibliothèque (zone Principal)');
+  await expect(status).toHaveText(`7 cartes en main, dont ${await landsInHand()} terrains · 3 en bibliothèque (zone Principal)`);
   await dialog.getByRole('button', { name: 'Piocher' }).click();
-  await expect(dialog.getByRole('status')).toHaveText('8 cartes en main · 2 en bibliothèque (zone Principal)');
+  await expect(status).toHaveText(`8 cartes en main, dont ${await landsInHand()} terrains · 2 en bibliothèque (zone Principal)`);
+
+  // Mulligan (format libre, aucun gratuit) : 7 cartes repiochées, une à remettre dessous avant de piocher.
+  await dialog.getByRole('button', { name: 'Mulligan' }).click();
+  await expect(dialog.getByRole('listitem')).toHaveCount(7);
+  await expect(status).toContainText('Mulligan 1 : choisis encore 1 carte à remettre sous la bibliothèque.');
+  await expect(dialog.getByRole('button', { name: 'Piocher' })).toBeDisabled();
+  await dialog.getByRole('button', { name: /^Remettre .+ sous la bibliothèque$/ }).first().click();
+  await expect(dialog.getByRole('listitem')).toHaveCount(6);
+  await expect(status).toContainText('4 en bibliothèque (zone Principal)');
+  await expect(status).toContainText('Mulligan 1 : main de 6 cartes.');
+  await expect(dialog.getByRole('button', { name: /^Remettre / })).toHaveCount(0);
+  await expect(dialog.getByRole('button', { name: 'Piocher' })).toBeEnabled();
+
   await dialog.getByRole('button', { name: 'Nouvelle main' }).click();
   await expect(dialog.getByRole('listitem')).toHaveCount(7);
+  await expect(status).not.toContainText('Mulligan');
   await dialog.getByRole('button', { name: 'Fermer' }).click();
   await expect(dialog).toHaveCount(0);
+});
+
+test('statistiques du deck : coût moyen, terrains face au repère, symboles face aux sources', async () => {
+  // 2 Lightning Bolt ({R}), 1 Steam Vents (bleu-rouge), 7 Mountain ; format libre : repère de 24 terrains.
+  const stats = page.getByRole('region', { name: 'Statistiques' });
+  await expect(stats.getByText('(hors terrains, coût moyen 1.00)')).toBeVisible();
+  await expect(stats.getByText('8 terrains pour un repère de 24 dans ce format.')).toBeVisible();
+  const mana = stats.getByRole('list', { name: 'Symboles et sources par couleur' }).getByRole('listitem');
+  await expect(mana).toHaveText([/Bleu.*0 symbole \(0 %\).*1 source \(11 %\)/, /Rouge.*2 symboles \(100 %\).*8 sources \(89 %\)/]);
+  await expect(stats.getByText('Game Changers')).toHaveCount(0); // Commander seulement
+});
+
+test('versions et duplication : essayer une variante, comparer, revenir en arrière', async () => {
+  const deckUrl = page.url();
+  const dialog = page.getByRole('dialog', { name: 'Versions du deck' });
+  const mountains = page.getByLabel('Nombre de Mountain');
+
+  await page.getByRole('button', { name: 'Versions' }).click();
+  await expect(dialog.getByText('Aucune version enregistrée.')).toBeVisible();
+  await dialog.getByLabel('Libellé de la version').fill('Avant essai');
+  await dialog.getByRole('button', { name: 'Enregistrer' }).click();
+  await expect(dialog.getByText('Avant essai')).toBeVisible();
+  await expect(dialog.getByText(/· 10 carte\(s\)$/)).toBeVisible();
+  await dialog.getByRole('button', { name: 'Fermer' }).click();
+
+  // La variante : un terrain de plus. La version le montre ajouté depuis, au prix du jour.
+  const saved = page.waitForResponse((r) => /\/api\/decks\/\d+\/cards$/.test(r.url()) && r.request().method() === 'POST');
+  await page.getByRole('button', { name: 'Ajouter un terrain Mountain' }).click();
+  await saved;
+  await expect(mountains).toHaveValue('8');
+  await page.getByRole('button', { name: 'Versions' }).click();
+  await dialog.getByRole('button', { name: 'Comparer' }).click();
+  const diff = dialog.getByRole('status');
+  await expect(diff).toContainText('Ajoutées depuis (1)1 Mountain0.10 €');
+  await expect(diff).toContainText('Retirées depuis (0)Aucune.');
+  await expect(diff).toContainText('Écart de coût depuis cette version : +0.10 €');
+
+  // Restauration : le deck revient à 7 Mountain, et l'état remplacé reste disponible comme version.
+  page.once('dialog', (d) => d.accept());
+  await dialog.getByRole('button', { name: 'Restaurer' }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(mountains).toHaveValue('7');
+  await page.getByRole('button', { name: 'Versions' }).click();
+  await expect(dialog.getByText('Avant restauration de « Avant essai »')).toBeVisible();
+  await expect(dialog.getByText(/· 11 carte\(s\)$/)).toBeVisible();
+  await dialog.getByRole('button', { name: 'Fermer' }).click();
+
+  // Duplication : une copie indépendante, que l'on peut passer en Commander puis supprimer sans toucher à l'original.
+  await page.getByRole('button', { name: 'Modifier', exact: true }).click();
+  await page.getByRole('dialog', { name: 'Modifier le deck' }).getByRole('button', { name: 'Dupliquer' }).click();
+  await expect(page.getByRole('heading', { name: 'Deck E2E (copie)' })).toBeVisible();
+  expect(page.url()).not.toBe(deckUrl);
+  await expect(mountains).toHaveValue('7');
+  await page.getByRole('button', { name: 'Modifier', exact: true }).click();
+  const edit = page.getByRole('dialog', { name: 'Modifier le deck' });
+  await edit.getByLabel('Format').selectOption('commander');
+  await edit.getByRole('button', { name: 'Enregistrer' }).click();
+  const stats = page.getByRole('region', { name: 'Statistiques' });
+  await expect(stats.getByRole('heading', { name: 'Game Changers (0)' })).toBeVisible();
+  await expect(stats.getByText('8 terrains pour un repère de 36 dans ce format.')).toBeVisible();
+  await page.getByRole('button', { name: 'Modifier', exact: true }).click();
+  page.once('dialog', (d) => d.accept());
+  await edit.getByRole('button', { name: 'Supprimer' }).click();
+  await expect(page).toHaveURL(/\/decks$/);
+  await expect(page.getByText('Deck E2E').first()).toBeVisible();
+  await expect(page.getByText('Deck E2E (copie)')).toHaveCount(0);
+
+  await page.goto(deckUrl);
+  await expect(page.getByRole('heading', { name: 'Deck E2E' })).toBeVisible();
+  await expect(mountains).toHaveValue('7');
 });
 
 test('wishlist : manquantes du deck, quantité, prix cible, liste à copier', async () => {
@@ -208,6 +294,43 @@ test('wishlist : manquantes du deck, quantité, prix cible, liste à copier', as
   await page.reload();
   await expect(page.getByLabel('Prix cible de Lightning Bolt en euros')).toHaveValue('2.00');
   await expect(page.getByText(/3 exemplaire\(s\), 2 carte\(s\)/)).toBeVisible();
+});
+
+test('Vérif deck : coût des manquantes, liste à copier, wishlist sans enregistrer de deck', async () => {
+  // Une carte de plus en base, au prix relevé un jour connu ; retirée à la fin : les parcours suivants comptent 2 lignes de wishlist.
+  await sql(
+    `INSERT INTO cards (scryfall_id, oracle_id, name, name_fr, set_code, set_name, collector_number, type_line, mana_cost, cmc,
+                        colors, color_identity, rarity, finishes, prices_eur, legalities, updated_at)
+     VALUES ($1, $1, 'Counterspell', 'Contresort', 'tst', 'Test Set', '4', 'Instant', '{U}{U}', 2,
+             '{U}', '{U}', 'common', '{nonfoil}', 2.00, '{"modern":"legal"}', '2026-11-15T12:00:00Z')`,
+    ['44444444-4444-4444-4444-000000000004'],
+  );
+  await page.goto('/deck');
+  await page.getByLabel('Liste du deck').fill('2 Foudre\n2 Contresort\n4 Mountain');
+  await page.getByRole('button', { name: 'Vérifier', exact: true }).click();
+
+  // 1 Lightning Bolt possédé sur 2 (1.50 €), 2 Counterspell (2 × 2.00 €) ; les terrains de base ne manquent jamais.
+  const summary = page.getByText('2 carte(s) manquante(s)').locator('..');
+  await expect(summary).toContainText('(3 exemplaire(s)) sur 3 différentes. Pour compléter : 5.50 €');
+  await expect(summary).toContainText('impression la moins chère, prix relevés au plus tôt le 15 novembre 2026.');
+  await expect(page.getByRole('row', { name: /Counterspell/ })).toContainText('4.00 €2 × 2.00 €');
+  await expect(page.getByRole('row', { name: /Lightning Bolt/ })).toContainText('1.50 €');
+
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.getByRole('button', { name: 'Copier les manquantes' }).click();
+  await expect(page.getByRole('button', { name: 'Manquantes copiées' })).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('2 Counterspell\n1 Lightning Bolt');
+
+  // Lightning Bolt est déjà en wishlist ; Counterspell y entre avec la quantité manquante, sans qu'un deck soit créé.
+  await page.getByRole('button', { name: 'Manquantes en wishlist' }).click();
+  await expect(page.getByText('1 carte(s) ajoutée(s) à la wishlist ; 1 y étaient déjà ou sont inconnues de la base.')).toBeVisible();
+  expect(await sql(
+    `SELECT w.quantity, w.note FROM wishlist w JOIN cards c ON c.id = w.card_id WHERE c.name = 'Counterspell'`,
+  )).toEqual([{ quantity: 2, note: 'Vérif deck' }]);
+  expect(await sql('SELECT COUNT(*)::int AS n FROM decks')).toEqual([{ n: 1 }]);
+
+  await sql(`DELETE FROM wishlist WHERE card_id IN (SELECT id FROM cards WHERE name = 'Counterspell')`);
+  await sql(`DELETE FROM cards WHERE name = 'Counterspell'`);
 });
 
 test('alertes : webhook Discord enregistré, puis retiré', async () => {

@@ -77,13 +77,19 @@ Conditions : `MT, NM, EX, GD, LP, PL, PO`. Finitions : `nonfoil, foil, etched`.
 ## Decks et Vérif deck
 | Méthode | Route | Corps | Réponse |
 |---|---|---|---|
-| POST | `/api/decks/check` | `{ url }` (Moxfield) **ou** `{ text }` (liste Moxfield/MTGO) | `{ cards[], summary }` (cartes manquantes vs collection, comparaison par nom ; chaque carte porte ses versions possédées ; le « peut-être » est ignoré) |
+| POST | `/api/decks/check` | `{ url }` (Moxfield) **ou** `{ text }` (liste Moxfield/MTGO) | `{ cards[], summary }` (cartes manquantes vs collection, comparaison par nom ; chaque carte porte ses versions possédées ; le « peut-être » est ignoré). Chaque carte manquante porte `eur`, le prix de son impression la moins chère (`null` sans prix connu) ; `summary` ajoute `missingEur` (total pour compléter), `missingUnpriced` (manquantes sans prix, hors du total) et `pricedAt` (le plus ancien des relevés utilisés, `null` s'il ne manque rien) |
+| POST | `/api/decks/missing-to-wishlist` | `{ url }` **ou** `{ text }` | `{ added, missing }` : manquantes de la liste vérifiée ajoutées à la wishlist avec la quantité manquante, sans créer de deck (note « Vérif deck », ou le nom du deck Moxfield) |
 | GET | `/api/decks` | — | `{ decks[{ id, name, format, notes, cover, commanders[], color_identity[], count, pct }] }` (`pct` : % possédé en exemplaires hors terrains de base, `null` si vide) |
 | POST | `/api/decks` | `{ name?, format?, notes?, url? \| text? }` | `201 { id, unknown[] }` (deck vide ou importé ; sections Commander / Sideboard / Maybeboard reconnues ; noms non reconnus dans `unknown`) |
 | GET | `/api/decks/by-card/:scryfallId` | — | `{ decks[{ id, name }] }` (decks du compte qui utilisent la carte, par nom) |
-| GET | `/api/decks/:id` | — | `{ deck, cards[], summary, issues[] }` : lignes (`zone`, `qty`, impression, `finish`, `owned`, `missing`, `cheapest_eur`, `used_in[]`), `summary { count, pct, missingDistinct, missingTotal, missingEur, valueEur }`, contrôles `issues[{ level: error\|warn, message, cards[] }]` |
+| GET | `/api/decks/:id` | — | `{ deck, cards[], summary, issues[] }` : lignes (`zone`, `qty`, impression, `finish`, `owned`, `missing`, `cheapest_eur`, `used_in[]`, `game_changer`, `any_color` : terrain dont le texte donne n'importe quelle couleur), `summary { count, pct, missingDistinct, missingTotal, missingEur, valueEur }`, contrôles `issues[{ level: error\|warn, message, cards[] }]` |
 | PATCH | `/api/decks/:id` | `{ name?, format?, notes?, cover_scryfall_id? }` | `{ ok }` (`cover_scryfall_id` : image de fond choisie, `null` = commandant, sinon la carte la plus chère ; la fiche renvoie `deck.cover`) |
-| DELETE | `/api/decks/:id` | — | `204` |
+| DELETE | `/api/decks/:id` | — | `204` (les versions du deck partent avec lui) |
+| POST | `/api/decks/:id/duplicate` | — | `201 { id }` : copie indépendante nommée « … (copie) » (cartes, format, notes, image de fond ; les versions ne sont pas copiées) |
+| GET | `/api/decks/:id/versions` | — | `{ versions[{ id, label, created_at, count }] }`, la plus récente d'abord (`count` : cartes du commandant et du principal) |
+| POST | `/api/decks/:id/versions` | `{ label }` (1 à 100 caractères) | `201 { id }` : liste des cartes enregistrée telle quelle (zones, impressions, finitions) ; 20 versions gardées par deck, les plus anciennes sont supprimées |
+| GET | `/api/decks/:id/versions/:versionId` | — | `{ version, added[], removed[], costDiff }` : écart avec l'état actuel, par nom, sur le commandant et le principal. `added` : cartes présentes aujourd'hui en plus ; `removed` : cartes de la version disparues ; lignes `{ name, quantity, eur }` ; `costDiff` : valeur actuelle moins valeur de la version, impressions choisies, prix du jour |
+| POST | `/api/decks/:id/versions/:versionId/restore` | — | `{ ok }` : le deck reprend la liste de la version ; l'état remplacé est d'abord enregistré comme version « Avant restauration de … » |
 | POST | `/api/decks/:id/cards` | `{ name? \| scryfall_id?, quantity?, zone? }` | `201` (s'additionne à la ligne existante ; par `name`, impression possédée sinon la moins chère) |
 | PATCH | `/api/decks/:id/cards/:lineId` | `{ quantity?, zone?, scryfall_id? }` | `{ ok }` (vers une ligne existante : quantités fusionnées) |
 | DELETE | `/api/decks/:id/cards/:lineId` | — | `204` |
