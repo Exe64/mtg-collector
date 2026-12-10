@@ -23,7 +23,7 @@ const FINISH_OPTIONS = [['', 'Finition'], ['nonfoil', 'Non foil'], ['foil', 'Foi
 const EMPTY_FILTERS = { type: '', rarity: '', color: '', cmc: '', condition: '', location: '', finish: '' };
 const FINISHES = ['nonfoil', 'foil', 'etched'];
 const PAGE_SIZE = 100;   // mode "plat"
-const GROUP_PAGE = 500;  // cartes chargées par extension à l'ouverture
+const GROUP_PAGE = 500;  // lignes d'un groupe chargées par page (plafond du serveur)
 
 const FILTER_LABEL = { type: 'Type', rarity: 'Rareté', color: 'Couleur', cmc: 'Coût de mana' };
 
@@ -69,14 +69,20 @@ export default function Collection() {
     return p.toString();
   }, [q, filters]);
 
-  const fetchGroupEntries = useCallback(async (key) => {
+  // Lignes d'un groupe, pages `from` à `to` (une page = GROUP_PAGE lignes).
+  const fetchGroupEntries = useCallback(async (key, from = 1, to = from) => {
     const p = new URLSearchParams(commonParams());
     p.set(groupBy, key); // set | color | rarity | location (override éventuel du filtre)
     p.set('sort', sort);
     p.set('order', order);
     p.set('pageSize', String(GROUP_PAGE));
-    const res = await api(`/collection?${p.toString()}`);
-    return res.entries;
+    let entries = [];
+    for (let page = from; page <= to; page += 1) {
+      p.set('page', String(page));
+      // eslint-disable-next-line no-await-in-loop
+      entries = entries.concat((await api(`/collection?${p.toString()}`)).entries);
+    }
+    return entries;
   }, [commonParams, sort, order, groupBy]);
 
   const COLOR_LABELS = Object.fromEntries(COLOR_OPTIONS.slice(1).map(([v, l]) => [v, l]));
@@ -129,6 +135,19 @@ export default function Collection() {
     }
   }
 
+  // Un groupe peut dépasser GROUP_PAGE lignes : la suite se charge à la demande (#63).
+  async function loadMoreGroup(code) {
+    setLoadingMore(true);
+    try {
+      const more = await fetchGroupEntries(code, Math.floor(groupEntries[code].length / GROUP_PAGE) + 1);
+      setGroupEntries((g) => ({ ...g, [code]: [...g[code], ...more] }));
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoadingMore(false);
+    }
+  }
+
   async function loadMore() {
     setLoadingMore(true);
     try {
@@ -153,7 +172,7 @@ export default function Collection() {
       const next = {};
       for (const code of open) {
         // eslint-disable-next-line no-await-in-loop
-        next[code] = await fetchGroupEntries(code);
+        next[code] = await fetchGroupEntries(code, 1, Math.max(1, Math.ceil((groupEntries[code]?.length || 0) / GROUP_PAGE)));
       }
       setGroupEntries(next);
     } else {
@@ -354,7 +373,19 @@ export default function Collection() {
                 </button>
                 {open && (
                   entries
-                    ? <div className="mt-1"><CollectionTable entries={entries} {...tableProps} /></div>
+                    ? (
+                      <div className="mt-1">
+                        <CollectionTable entries={entries} {...tableProps} />
+                        {entries.length < g.count && (
+                          <div className="text-center py-3">
+                            <button type="button" onClick={() => loadMoreGroup(g.key)} disabled={loadingMore}
+                              className="rounded-md bg-slate-800 hover:bg-slate-700 border border-edge px-4 py-2 text-sm disabled:opacity-50">
+                              {loadingMore ? 'Chargement…' : `Charger plus (${entries.length} / ${g.count})`}
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    )
                     : <div className="text-center text-slate-500 py-3 text-sm">Chargement…</div>
                 )}
               </section>
