@@ -36,6 +36,17 @@ export async function createAlert(userId, scryfallId, direction, thresholdEur) {
   return rows[0];
 }
 
+/** Réarme une alerte, avec un nouveau seuil s'il est donné. Renvoie false si elle n'existe pas. */
+export async function rearmAlert(userId, id, thresholdEur = null) {
+  const { rowCount } = await query(
+    `UPDATE price_alerts
+     SET threshold_eur = COALESCE($3, threshold_eur), active = TRUE, triggered_at = NULL
+     WHERE id = $1 AND user_id = $2`,
+    [id, userId, thresholdEur],
+  );
+  return rowCount > 0;
+}
+
 export async function deleteAlert(userId, id) {
   const { rowCount } = await query(
     'DELETE FROM price_alerts WHERE id = $1 AND user_id = $2',

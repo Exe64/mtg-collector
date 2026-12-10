@@ -56,9 +56,12 @@ export default function Layout() {
   const sheet = [...primaryNav.filter((it) => it.sheet), ...tools];
   const inSheet = sheet.some((t) => t.to === location.pathname);
 
+  // Pastille relue à chaque changement de page. La page Alertes marque tout comme lu en
+  // s'ouvrant : la pastille s'éteint aussitôt, sans attendre un rechargement.
   useEffect(() => {
+    if (location.pathname === '/alerts') { setUnread(0); return; }
     api('/alerts/notifications').then((d) => setUnread(d.unread || 0)).catch(() => {});
-  }, []);
+  }, [location.pathname]);
 
   // Admins : pastille « mise à jour disponible » (statut mis en cache côté serveur)
   const [updateAvailable, setUpdateAvailable] = useState(false);

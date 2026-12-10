@@ -132,6 +132,7 @@ Chaque ligne porte `quantity`, `target_eur` et `target_reached` (prix courant �
 |---|---|---|---|
 | GET | `/api/alerts` | — | `{ alerts[] }` |
 | POST | `/api/alerts` | `{ scryfall_id, direction: below\|above, threshold_eur }` | `{ id }` (réarme sur conflit) |
+| PATCH | `/api/alerts/:id` | `{ threshold_eur? }` | `204` : alerte réarmée, avec le nouveau seuil s'il est donné ; `404` si elle n'existe pas pour ce compte |
 | DELETE | `/api/alerts/:id` | — | `204` |
 | GET | `/api/alerts/notifications` | — | `{ notifications[], unread }` |
 | POST | `/api/alerts/notifications/read` | `{ id? }` | `204` (marque lue(s)) |

@@ -77,4 +77,41 @@ test('intégration valeur : mouvements, alertes, courbe, rapport', { skip: RUN ?
     assert.deepEqual([names(capped.gainers), names(capped.losers)], [['Lightning Bolt'], ['Mox Opal']]);
     assert.deepEqual(capped.marketEffect, impact.marketEffect);
   });
+
+  await t.test('alertes : réarmement, nouveau seuil, refus des valeurs invalides et des alertes d\'un autre compte', async () => {
+    const { evaluateAlerts } = await import('../../src/services/alerts.js');
+    const created = await as('post', '/api/alerts').send({ scryfall_id: id(1), direction: 'below', threshold_eur: 2 });
+    assert.equal(created.status, 201);
+    const alertId = created.body.id;
+    const alert = async () => (await as('get', '/api/alerts')).body.alerts.find((a) => a.id === alertId);
+    const patch = (body, target = alertId) => as('patch', `/api/alerts/${target}`).send(body);
+
+    // Bolt est à 1,50 € : sous le seuil de 2 €, l'alerte se déclenche et se désactive.
+    assert.equal(await evaluateAlerts(), 1);
+    assert.equal((await alert()).active, false);
+    assert.ok((await alert()).triggered_at);
+
+    // Réarmée telle quelle : elle se déclenchera de nouveau, le seuil est toujours franchi.
+    assert.equal((await patch({})).status, 204);
+    assert.deepEqual([(await alert()).active, (await alert()).triggered_at, Number((await alert()).threshold_eur)], [true, null, 2]);
+    assert.equal(await evaluateAlerts(), 1);
+
+    // Nouveau seuil : réarmée, et elle attend désormais 1 €.
+    assert.equal((await patch({ threshold_eur: '1.00' })).status, 204);
+    assert.deepEqual([(await alert()).active, Number((await alert()).threshold_eur)], [true, 1]);
+    assert.equal(await evaluateAlerts(), 0);
+
+    const refused = await Promise.all([{ threshold_eur: 0 }, { threshold_eur: -3 }, { threshold_eur: 'cher' }, { threshold_eur: 1e9 }].map((b) => patch(b)));
+    assert.deepEqual(refused.map((r) => r.status), [400, 400, 400, 400]);
+    assert.equal((await patch({}, 999999)).status, 404);
+    assert.equal((await patch({}, 'abc')).status, 400);
+    assert.equal((await as('delete', '/api/alerts/abc')).status, 400);
+    assert.equal(Number((await alert()).threshold_eur), 1);
+
+    assert.equal((await as('post', '/api/auth/users').send({ email: 'other@test.io', password: 'Password1', display_name: 'Other' })).status, 201);
+    const other = await request(app).post('/api/auth/login').send({ email: 'other@test.io', password: 'Password1' });
+    const foreign = await request(app).patch(`/api/alerts/${alertId}`).set({ Authorization: `Bearer ${other.body.accessToken}` }).send({ threshold_eur: 50 });
+    assert.equal(foreign.status, 404);
+    assert.equal(Number((await alert()).threshold_eur), 1);
+  });
 });

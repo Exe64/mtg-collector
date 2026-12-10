@@ -80,6 +80,85 @@ function Discord() {
   );
 }
 
+const euros = (v) => `${Number(v).toFixed(2).replace('.', ',')} €`;
+
+// Ce qui sépare le prix actuel du seuil, dit en clair. null sans prix connu.
+function gapText(a) {
+  if (a.current_eur == null) return null;
+  const gap = a.direction === 'below' ? Number(a.current_eur) - Number(a.threshold_eur) : Number(a.threshold_eur) - Number(a.current_eur);
+  if (gap <= 0) return 'seuil franchi : se déclenchera à la prochaine mise à jour des prix';
+  return `doit ${a.direction === 'below' ? 'baisser' : 'monter'} encore de ${euros(gap)}`;
+}
+
+// Une alerte : seuil modifiable sur place, écart restant, réarmement une fois déclenchée.
+function AlertRow({ a, onOpen, onRearm, onRemove }) {
+  const [draft, setDraft] = useState(null); // seuil en cours de saisie, null hors édition
+  const [error, setError] = useState(null);
+
+  async function rearm(threshold) {
+    setError(null);
+    try {
+      await onRearm(a.id, threshold);
+      setDraft(null);
+    } catch (err) {
+      setError(err.message);
+    }
+  }
+  function save(e) {
+    e.preventDefault();
+    rearm(Number(String(draft).replace(',', '.')));
+  }
+
+  return (
+    <li className="py-1.5 text-sm">
+      <div className="flex flex-wrap items-center gap-2">
+        {a.image_uri_small && <img loading="lazy" src={a.image_uri_small} alt="" className="w-7 rounded-sm" />}
+        <button type="button" onClick={() => onOpen(a.scryfall_id)} className="flex-1 min-w-[10rem] text-left hover:text-indigo-300">
+          <span className="block truncate">{a.name} <span className="text-xs text-slate-500 uppercase">{a.set_code}</span></span>
+          <span className="block text-xs text-slate-400">
+            Prix {DIR_LABEL[a.direction]} {euros(a.threshold_eur)}
+            {a.current_eur != null && <span className="text-slate-500"> · actuel {euros(a.current_eur)}</span>}
+            {a.active && gapText(a) && <span className="text-slate-500"> · {gapText(a)}</span>}
+          </span>
+        </button>
+        {a.active ? (
+          <span className="text-xs text-emerald-400 whitespace-nowrap">active</span>
+        ) : (
+          <span className="text-xs text-slate-400 whitespace-nowrap">déclenchée{a.triggered_at ? ` le ${fmtDate(a.triggered_at)}` : ''}</span>
+        )}
+        {!a.active && <button type="button" onClick={() => rearm()} className="btn-outline">Réarmer</button>}
+        {draft == null && (
+          <button type="button" onClick={() => setDraft(Number(a.threshold_eur).toFixed(2))} className="text-xs text-indigo-300 hover:text-indigo-200 px-1">
+            Modifier le seuil
+          </button>
+        )}
+        <button type="button" onClick={() => onRemove(a.id)} aria-label={`Supprimer l'alerte sur ${a.name}`} className="text-rose-400 hover:text-rose-300 px-1">✕</button>
+      </div>
+      {draft != null && (
+        <form onSubmit={save} className="mt-2 flex flex-wrap items-end gap-2">
+          <label className="text-xs text-slate-400">
+            Nouveau seuil de {a.name}, en euros
+            <input
+              type="text"
+              inputMode="decimal"
+              required
+              pattern="[0-9]+([.,][0-9]{1,2})?"
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+              autoFocus
+              className="mt-1 block w-28 rounded-lg bg-slate-800 border border-edge px-3 py-2 text-sm text-slate-100"
+            />
+          </label>
+          <button type="submit" className="rounded-md bg-indigo-600 hover:bg-indigo-500 text-slate-900 px-3 py-2 text-sm">Enregistrer le seuil</button>
+          <button type="button" onClick={() => { setDraft(null); setError(null); }} className="rounded-md px-3 py-2 text-sm text-slate-400 hover:text-slate-200">Annuler</button>
+          {!a.active && <span className="text-xs text-slate-500">L&apos;alerte sera réarmée.</span>}
+        </form>
+      )}
+      {error && <p role="alert" className="mt-1 text-xs text-rose-400">{error}</p>}
+    </li>
+  );
+}
+
 export default function Alerts() {
   const openCard = useCardModal((s) => s.open);
   const [alerts, setAlerts] = useState([]);
@@ -107,6 +186,13 @@ export default function Alerts() {
   async function remove(id) {
     await api(`/alerts/${id}`, { method: 'DELETE' });
     load();
+  }
+  // Réarme (avec un nouveau seuil s'il est donné) ; la ligne est mise à jour sur place.
+  async function rearm(id, threshold) {
+    await api(`/alerts/${id}`, { method: 'PATCH', body: threshold == null ? {} : { threshold_eur: threshold } });
+    setAlerts((list) => list.map((a) => (a.id === id
+      ? { ...a, threshold_eur: threshold ?? a.threshold_eur, active: true, triggered_at: null }
+      : a)));
   }
 
   if (loading) return <div className="text-center text-slate-500 py-12">Chargement…</div>;
@@ -144,24 +230,7 @@ export default function Alerts() {
           </p>
         ) : (
           <ul className="divide-y divide-slate-800">
-            {alerts.map((a) => (
-              <li key={a.id} className="flex items-center gap-2 py-1.5 text-sm">
-                {a.image_uri_small && <img loading="lazy" src={a.image_uri_small} alt="" className="w-7 rounded-sm" />}
-                <button type="button" onClick={() => openCard(a.scryfall_id)} className="flex-1 min-w-0 text-left hover:text-indigo-300">
-                  <span className="block truncate">{a.name} <span className="text-xs text-slate-500 uppercase">{a.set_code}</span></span>
-                  <span className="block text-xs text-slate-400">
-                    Prix {DIR_LABEL[a.direction]} {Number(a.threshold_eur).toFixed(2)} €
-                    {a.current_eur != null && <span className="text-slate-500"> · actuel {Number(a.current_eur).toFixed(2)} €</span>}
-                  </span>
-                </button>
-                {a.active ? (
-                  <span className="text-xs text-emerald-400 whitespace-nowrap">active</span>
-                ) : (
-                  <span className="text-xs text-slate-500 whitespace-nowrap" title={a.triggered_at ? fmtDate(a.triggered_at) : ''}>déclenchée</span>
-                )}
-                <button type="button" onClick={() => remove(a.id)} aria-label="Supprimer" className="text-rose-400 hover:text-rose-300 px-1">✕</button>
-              </li>
-            ))}
+            {alerts.map((a) => <AlertRow key={a.id} a={a} onOpen={openCard} onRearm={rearm} onRemove={remove} />)}
           </ul>
         )}
       </section>

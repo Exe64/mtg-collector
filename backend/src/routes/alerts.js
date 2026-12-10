@@ -2,21 +2,25 @@ import { Router } from 'express';
 import { z } from 'zod';
 
 import { requireAuth } from '../middleware/auth.js';
-import { validateBody } from '../middleware/validate.js';
+import { validateBody, intParam } from '../middleware/validate.js';
 import {
-  listAlerts, createAlert, deleteAlert,
+  listAlerts, createAlert, rearmAlert, deleteAlert,
   listNotifications, markNotificationsRead,
 } from '../services/alerts.js';
 import { DISCORD_WEBHOOK, getWebhook, setWebhook, sendDiscord } from '../services/discord.js';
 
 const router = Router();
 router.use(requireAuth);
+router.param('id', intParam);
 
+// Plafond : la colonne est un NUMERIC(10,2).
+const threshold = z.coerce.number().positive('seuil > 0').max(99999999, 'seuil trop élevé');
 const alertSchema = z.object({
   scryfall_id: z.guid({ message: 'scryfall_id invalide' }),
   direction: z.enum(['below', 'above']),
-  threshold_eur: z.coerce.number().positive('seuil > 0'),
+  threshold_eur: threshold,
 });
+const rearmSchema = z.object({ threshold_eur: threshold.optional() });
 
 const webhookSchema = z.object({
   url: z.string().regex(DISCORD_WEBHOOK, 'Adresse de webhook Discord attendue (https://discord.com/api/webhooks/…)').nullable(),
@@ -72,6 +76,17 @@ router.post('/', validateBody(alertSchema), async (req, res, next) => {
     res.status(201).json({ id: row.id });
   } catch (err) {
     next(err);
+  }
+});
+
+// PATCH /api/alerts/:id  { threshold_eur? }  → réarme l'alerte, avec un nouveau seuil s'il est donné
+router.patch('/:id', validateBody(rearmSchema), async (req, res, next) => {
+  try {
+    const ok = await rearmAlert(req.user.id, Number(req.params.id), req.body.threshold_eur ?? null);
+    if (!ok) return res.status(404).json({ error: 'Alerte introuvable' });
+    return res.status(204).end();
+  } catch (err) {
+    return next(err);
   }
 });
 
