@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { redis } from '../src/config/redis.js';
 import { fetchFits } from '../src/services/landPacks.js';
 import { parseDeckText, frontKey } from '../src/services/deckCheck.js';
-import { legalityIssues, buildLandPack } from '../src/services/decks.js';
+import { legalityIssues, buildLandPack, diffVersion } from '../src/services/decks.js';
 
 test.after(() => redis.disconnect());
 
@@ -162,4 +162,22 @@ test('fetchFits : fetchland retenue si elle cherche au moins une des couleurs', 
   assert.equal(fetchFits(delta, ['W', 'U']), true);
   assert.equal(fetchFits(delta, ['R', 'G']), false);
   assert.equal(fetchFits('Search your library for a basic land card', ['U', 'B']), false);
+});
+
+test('diffVersion : écart par nom sur les zones comptées, coût aux impressions choisies', () => {
+  const l = (name, qty, eur, zone = 'main') => ({ name, qty, eur, zone });
+  const then = [l('Sol Ring', 1, '2.00'), l('Fire // Ice', 2, 1), l('Krenko', 1, 5, 'commander'), l('Pyroblast', 3, 4, 'side')];
+  const now = [
+    l('Sol Ring', 1, 30),            // même carte, impression plus chère : ni ajoutée ni retirée, mais comptée dans le coût
+    l('fire', 1, 1),                 // un exemplaire de moins, même nom à la face avant
+    l('Krenko', 1, 5, 'commander'),
+    l('Mountain', 2, null),          // sans prix
+    l('Pyroblast', 3, 4, 'maybe'),   // réserve et « peut-être » hors comparaison
+  ];
+  assert.deepEqual(diffVersion(then, now), {
+    added: [{ name: 'Mountain', quantity: 2, eur: 0 }],
+    removed: [{ name: 'Fire // Ice', quantity: 1, eur: 1 }],
+    costDiff: 27,
+  });
+  assert.deepEqual(diffVersion([], []), { added: [], removed: [], costDiff: 0 });
 });

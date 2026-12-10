@@ -1,4 +1,4 @@
-import { query } from '../config/db.js';
+import { query, withTransaction } from '../config/db.js';
 import {
   BASIC_LANDS, FRONT, PLAYABLE, frontKey, frontName, checkDeck, frenchToEnglish,
 } from './deckCheck.js';
@@ -378,6 +378,119 @@ export async function printingsOf(userId, name) {
     [userId, frontKey(name)],
   );
   return rows.map((r) => ({ ...r, eur: r.eur === null ? null : Number(r.eur) }));
+}
+
+// --- Versions (plan #66) -----------------------------------------------------
+
+const MAX_VERSIONS = 20;
+// Lignes d'une version, telles que stockées (alias `x`), et prix de l'impression selon la finition.
+const VERSION_LINES = 'jsonb_to_recordset(v.cards) AS x(card_id int, zone text, quantity int, finish text)';
+
+/** Enregistre l'état actuel du deck comme version ; au-delà de 20, les plus anciennes sont supprimées. → id */
+export async function saveVersion(db, deckId, label) {
+  const { rows } = await db.query(
+    `INSERT INTO deck_versions (deck_id, label, cards)
+     SELECT $1, $2, COALESCE(jsonb_agg(jsonb_build_object(
+              'card_id', card_id, 'zone', zone, 'quantity', quantity, 'finish', finish)), '[]'::jsonb)
+     FROM deck_cards WHERE deck_id = $1
+     RETURNING id`,
+    [deckId, label],
+  );
+  await db.query(
+    `DELETE FROM deck_versions WHERE deck_id = $1
+       AND id NOT IN (SELECT id FROM deck_versions WHERE deck_id = $1 ORDER BY id DESC LIMIT $2)`,
+    [deckId, MAX_VERSIONS],
+  );
+  return rows[0].id;
+}
+
+/** Versions du deck, la plus récente d'abord ; `count` = cartes des zones comptées. */
+export async function listVersions(deckId) {
+  const { rows } = await query(
+    `SELECT v.id, v.label, v.created_at,
+            (SELECT COALESCE(SUM(x.quantity), 0)::int FROM ${VERSION_LINES}
+             WHERE x.zone IN ('commander', 'main')) AS count
+     FROM deck_versions v WHERE v.deck_id = $1 ORDER BY v.id DESC`,
+    [deckId],
+  );
+  return rows;
+}
+
+/**
+ * Écart entre une version (`then`) et l'état actuel (`now`), par nom, sur les zones comptées.
+ * `added` : cartes présentes aujourd'hui en plus ; `removed` : cartes de la version disparues.
+ * `eur` et `costDiff` suivent les impressions choisies, aux prix du jour.
+ * → { added, removed: [{ name, quantity, eur }], costDiff }
+ */
+export function diffVersion(then, now) {
+  const tally = (lines) => {
+    const map = new Map();
+    for (const l of lines) {
+      if (!COUNTED.has(l.zone)) continue;
+      const k = frontKey(l.name);
+      const cur = map.get(k) || { name: l.name, qty: 0, value: 0 };
+      cur.qty += l.qty;
+      cur.value += (Number(l.eur) || 0) * l.qty;
+      map.set(k, cur);
+    }
+    return map;
+  };
+  const round = (n) => Number(n.toFixed(2));
+  const [before, after] = [tally(then), tally(now)];
+  const extra = (from, to) => [...from].map(([k, c]) => {
+    const quantity = c.qty - (to.get(k)?.qty || 0);
+    return quantity > 0 && { name: c.name, quantity, eur: round((c.value / c.qty) * quantity) };
+  }).filter(Boolean).sort((a, b) => a.name.localeCompare(b.name));
+  const total = (map) => [...map.values()].reduce((s, c) => s + c.value, 0);
+  return { added: extra(after, before), removed: extra(before, after), costDiff: round(total(after) - total(before)) };
+}
+
+/** Version comparée à l'état actuel du deck, ou null si elle n'est pas de ce deck. */
+export async function compareVersion(deckId, versionId) {
+  const { rows: [version] } = await query(
+    'SELECT id, label, created_at FROM deck_versions WHERE id = $1 AND deck_id = $2',
+    [versionId, deckId],
+  );
+  if (!version) return null;
+  const [{ rows: then }, now] = await Promise.all([
+    query(
+      `SELECT x.zone, x.quantity AS qty, c.name,
+              CASE WHEN x.finish = 'nonfoil' THEN COALESCE(c.prices_eur, c.prices_eur_foil)
+                   ELSE COALESCE(c.prices_eur_foil, c.prices_eur) END AS eur
+       FROM deck_versions v, ${VERSION_LINES} JOIN cards c ON c.id = x.card_id
+       WHERE v.id = $1`,
+      [versionId],
+    ),
+    deckLines([deckId]),
+  ]);
+  return { version, ...diffVersion(then, now) };
+}
+
+/**
+ * Remet le deck dans l'état d'une version. L'état remplacé est d'abord enregistré comme
+ * version : une restauration se défait. → false si la version n'est pas de ce deck.
+ */
+export function restoreVersion(deckId, versionId) {
+  return withTransaction(async (db) => {
+    await db.query('SELECT id FROM decks WHERE id = $1 FOR UPDATE', [deckId]); // deux restaurations à la suite, pas mêlées
+    // Lue avant l'enregistrement de l'état actuel : à 20 versions, celui-ci peut supprimer la plus ancienne, celle-ci comprise.
+    const { rows: [version] } = await db.query(
+      'SELECT label, cards FROM deck_versions WHERE id = $1 AND deck_id = $2',
+      [versionId, deckId],
+    );
+    if (!version) return false;
+    await saveVersion(db, deckId, `Avant restauration de « ${version.label} »`.slice(0, 100));
+    await db.query('DELETE FROM deck_cards WHERE deck_id = $1', [deckId]);
+    await db.query(
+      `INSERT INTO deck_cards (deck_id, card_id, zone, quantity, finish)
+       SELECT $1, x.card_id, x.zone, x.quantity, x.finish
+       FROM jsonb_to_recordset($2::jsonb) AS x(card_id int, zone text, quantity int, finish text)
+       JOIN cards c ON c.id = x.card_id`,
+      [deckId, JSON.stringify(version.cards)],
+    );
+    await db.query('UPDATE decks SET updated_at = now() WHERE id = $1', [deckId]);
+    return true;
+  });
 }
 
 // --- Packs de lands ----------------------------------------------------------

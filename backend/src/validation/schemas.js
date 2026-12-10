@@ -72,6 +72,10 @@ export const deckPatchSchema = z.object({
   cover_scryfall_id: z.guid({ message: 'scryfall_id invalide' }).nullable().optional(),
 }).refine((o) => Object.values(o).some((v) => v !== undefined), { message: 'aucun champ à modifier' });
 
+export const deckVersionSchema = z.object({
+  label: z.string().trim().min(1, 'libellé requis').max(100),
+});
+
 // `name` : impression choisie comme à l'import (possédée, sinon la moins chère) ;
 // `scryfall_id` : impression imposée, ou repli si le nom est inconnu en base.
 export const deckCardAddSchema = z.object({

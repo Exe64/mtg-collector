@@ -6,7 +6,8 @@ import { requireAuth } from '../middleware/auth.js';
 import { searchLimiter } from '../middleware/limiters.js';
 import { validateBody, intParam } from '../middleware/validate.js';
 import {
-  deckCreateSchema, deckPatchSchema, deckCardAddSchema, deckCardPatchSchema, deckCardsBulkSchema, DECK_FORMATS,
+  deckCreateSchema, deckPatchSchema, deckCardAddSchema, deckCardPatchSchema, deckCardsBulkSchema, deckVersionSchema,
+  DECK_FORMATS,
 } from '../validation/schemas.js';
 import { ensureCard } from '../services/cards.js';
 import {
@@ -16,11 +17,13 @@ import { namesToWishlist } from '../services/commanders.js';
 import { getPack } from '../services/landPacks.js';
 import {
   listDecks, getDeck, deckDetail, addCardsByName, decksUsing, printingsOf, landPackPreview,
+  saveVersion, listVersions, compareVersion, restoreVersion,
 } from '../services/decks.js';
 
 const router = Router();
 router.param('id', intParam);
 router.param('lineId', intParam);
+router.param('versionId', intParam);
 router.use(requireAuth);
 
 const touch = (db, deckId) => db.query('UPDATE decks SET updated_at = now() WHERE id = $1', [deckId]);
@@ -146,6 +149,45 @@ router.post('/:id/duplicate', loadDeck, async (req, res, next) => {
       return copy.id;
     });
     return id ? res.status(201).json({ id }) : res.status(404).json({ error: 'Deck introuvable' });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+// GET /api/decks/:id/versions  → versions enregistrées, la plus récente d'abord
+router.get('/:id/versions', loadDeck, async (req, res, next) => {
+  try {
+    res.json({ versions: await listVersions(req.deck.id) });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// POST /api/decks/:id/versions  { label }  → état actuel enregistré (20 versions gardées par deck)
+router.post('/:id/versions', loadDeck, validateBody(deckVersionSchema), async (req, res, next) => {
+  try {
+    const id = await withTransaction((db) => saveVersion(db, req.deck.id, req.body.label));
+    res.status(201).json({ id });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// GET /api/decks/:id/versions/:versionId  → écart avec l'état actuel (cartes ajoutées, retirées, coût)
+router.get('/:id/versions/:versionId', loadDeck, async (req, res, next) => {
+  try {
+    const diff = await compareVersion(req.deck.id, req.params.versionId);
+    return diff ? res.json(diff) : res.status(404).json({ error: 'Version introuvable' });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+// POST /api/decks/:id/versions/:versionId/restore  → deck remis dans cet état (l'état remplacé devient une version)
+router.post('/:id/versions/:versionId/restore', loadDeck, async (req, res, next) => {
+  try {
+    const found = await restoreVersion(req.deck.id, req.params.versionId);
+    return found ? res.json({ ok: true }) : res.status(404).json({ error: 'Version introuvable' });
   } catch (err) {
     return next(err);
   }

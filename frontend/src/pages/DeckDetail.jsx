@@ -3,7 +3,7 @@ import {
 } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import {
-  ArrowLeft, Check, Copy, Hand, Layers, Pencil, Star, TriangleAlert,
+  ArrowLeft, Check, Copy, Hand, History, Layers, Pencil, Star, TriangleAlert,
 } from 'lucide-react';
 import { api } from '../api/client';
 import { artCrop } from '../constants';
@@ -20,6 +20,7 @@ import Group from '../components/decks/DeckList';
 import LandPack from '../components/decks/LandPack';
 import SampleHand from '../components/decks/SampleHand';
 import Stats from '../components/decks/Stats';
+import Versions from '../components/decks/Versions';
 
 export default function DeckDetail() {
   const { id } = useParams();
@@ -32,6 +33,7 @@ export default function DeckDetail() {
   const [editDeck, setEditDeck] = useState(false);
   const [landPack, setLandPack] = useState(false);
   const [hand, setHand] = useState(false);
+  const [versions, setVersions] = useState(false);
   const [copied, setCopied] = useState(false);
   const [msg, setMsg] = useState(null);
   const unknown = location.state?.unknown || [];
@@ -97,6 +99,9 @@ export default function DeckDetail() {
         <div className="relative p-4 sm:p-6">
           <div className="flex items-start gap-2">
             <h1 className="page-title flex-1 min-w-0 break-words">{deck.name}</h1>
+            <button type="button" onClick={() => setVersions(true)} className="glass shrink-0 flex items-center gap-1.5 rounded-md px-3 h-11 sm:h-9 text-sm text-slate-200 hover:text-gold-200">
+              <History size={14} /> Versions
+            </button>
             <button type="button" onClick={() => setEditDeck(true)} className="glass shrink-0 flex items-center gap-1.5 rounded-md px-3 h-11 sm:h-9 text-sm text-slate-200 hover:text-gold-200">
               <Pencil size={14} /> Modifier
             </button>
@@ -209,6 +214,7 @@ export default function DeckDetail() {
 
       {editing && <EditLine deckId={id} line={editing} isCover={deck.cover_scryfall_id === editing.scryfall_id} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); load(); }} />}
       {landPack && <LandPack deckId={id} identity={commanderColors} onClose={() => setLandPack(false)} onAdded={() => { setLandPack(false); load(); }} />}
+      {versions && <Versions deckId={id} onClose={() => setVersions(false)} onRestored={() => { setVersions(false); load(); }} />}
       {hand && <SampleHand cards={cards} onClose={() => setHand(false)} />}
       {editDeck && <EditDeck deck={deck} onClose={() => setEditDeck(false)} onSaved={() => { setEditDeck(false); load(); }} />}
     </div>

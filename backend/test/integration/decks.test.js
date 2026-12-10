@@ -101,6 +101,68 @@ test('intégration decks : noms français des listes collées', { skip: RUN ? fa
     assert.equal(name, `${'x'.repeat(192)} (copie)`);
   });
 
+  await t.test('versions : enregistrer, comparer à l\'état actuel, restaurer sans rien perdre, 20 gardées', async () => {
+    await pool.query(`UPDATE cards SET prices_eur = 2, prices_eur_foil = 5 WHERE name = 'Lightning Bolt'`);
+    await pool.query(`UPDATE cards SET prices_eur = 10 WHERE name = 'Meteor'`);
+    await pool.query(`UPDATE cards SET prices_eur = 1 WHERE name = 'Comet'`);
+    const { body: { id: deck } } = await api('post', '/api/decks')
+      .send({ name: 'Versions', format: 'casual', text: '2 Foudre *F*\n1 Comet\nSideboard\n1 Meteor' });
+    const v = (suffix = '') => `/api/decks/${deck}/versions${suffix}`;
+
+    assert.equal((await api('post', v()).send({ label: '  ' })).status, 400);
+    const first = await api('post', v()).send({ label: ' Départ ' });
+    assert.equal(first.status, 201);
+    assert.deepEqual((await api('get', v())).body.versions.map((x) => [x.label, x.count]), [['Départ', 3]]);
+
+    // Sans changement : aucun écart. Puis : −1 Bolt foil, Comet retirée, Meteor passée au principal.
+    const same = await api('get', v(`/${first.body.id}`));
+    assert.deepEqual([same.body.added, same.body.removed, same.body.costDiff], [[], [], 0]);
+    const cards = (await api('get', `/api/decks/${deck}`)).body.cards;
+    const line = (name) => cards.find((c) => c.name === name).id;
+    assert.equal((await api('patch', `/api/decks/${deck}/cards/${line('Lightning Bolt')}`).send({ quantity: 1 })).status, 200);
+    assert.equal((await api('delete', `/api/decks/${deck}/cards/${line('Comet')}`)).status, 204);
+    assert.equal((await api('patch', `/api/decks/${deck}/cards/${line('Meteor')}`).send({ zone: 'main' })).status, 200);
+    const diff = (await api('get', v(`/${first.body.id}`))).body;
+    assert.equal(diff.version.label, 'Départ');
+    assert.deepEqual(diff.added, [{ name: 'Meteor', quantity: 1, eur: 10 }]);
+    assert.deepEqual(diff.removed, [{ name: 'Comet', quantity: 1, eur: 1 }, { name: 'Lightning Bolt', quantity: 1, eur: 5 }]);
+    assert.equal(diff.costDiff, 4); // (5 + 10) − (2 × 5 + 1)
+
+    // Restauration : la liste d'origine revient, zones et finitions comprises ; l'état remplacé reste disponible.
+    const changed = await lines(deck);
+    assert.equal((await api('post', v(`/${first.body.id}/restore`))).status, 200);
+    assert.deepEqual(await lines(deck), ['1 Comet main nonfoil', '2 Lightning Bolt main foil', '1 Meteor side nonfoil']);
+    const [undo] = (await api('get', v())).body.versions;
+    assert.equal(undo.label, 'Avant restauration de « Départ »');
+    assert.equal((await api('post', v(`/${undo.id}/restore`))).status, 200);
+    assert.deepEqual(await lines(deck), changed);
+
+    // Version d'un autre deck, version inconnue, identifiant non entier.
+    const { body: { id: elsewhere } } = await api('post', '/api/decks').send({ name: 'Ailleurs', format: 'casual' });
+    assert.equal((await api('get', `/api/decks/${elsewhere}/versions/${first.body.id}`)).status, 404);
+    assert.equal((await api('post', `/api/decks/${elsewhere}/versions/${first.body.id}/restore`)).status, 404);
+    assert.equal((await api('get', v('/999999'))).status, 404);
+    assert.equal((await api('get', v('/abc'))).status, 400);
+    assert.deepEqual(await lines(elsewhere), []);
+
+    // 20 versions gardées : la plus ancienne part ; la restaurer au moment où elle est évincée fonctionne encore.
+    for (let i = 0; i < 20; i += 1) {
+      // eslint-disable-next-line no-await-in-loop
+      assert.equal((await api('post', v()).send({ label: `v${i}` })).status, 201);
+    }
+    const kept = (await api('get', v())).body.versions;
+    assert.equal(kept.length, 20);
+    assert.deepEqual([kept[0].label, kept[19].label], ['v19', 'v0']);
+    assert.equal((await api('post', v(`/${kept[19].id}/restore`))).status, 200);
+    assert.deepEqual(await lines(deck), changed);
+    assert.equal((await api('get', v())).body.versions.length, 20);
+
+    // Supprimer le deck emporte ses versions.
+    assert.equal((await api('delete', `/api/decks/${deck}`)).status, 204);
+    const { rows: [{ n }] } = await pool.query('SELECT COUNT(*)::int AS n FROM deck_versions WHERE deck_id = $1', [deck]);
+    assert.equal(n, 0);
+  });
+
   await t.test('pack de lands : nom français reconnu', async () => {
     const res = await api('post', '/api/land-packs')
       .send({ name: 'Izzet', cards: [{ name: 'Cheminées à vapeur', quantity: 1 }] });
