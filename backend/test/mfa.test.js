@@ -15,6 +15,16 @@ test('TOTP : code généré vérifié, mauvais code rejeté', async () => {
   assert.equal(await verifyTotp(secret, 'a1b2-c3d4'), false);
 });
 
+test('TOTP : code du pas voisin accepté (saisie à cheval sur un changement de code), au-delà refusé', async () => {
+  const secret = generateSecret();
+  const now = Math.floor(Date.now() / 1000);
+  const at = (shift) => otpGenerate({ secret, epoch: now + shift });
+  assert.equal(await verifyTotp(secret, await at(-30)), true);
+  assert.equal(await verifyTotp(secret, await at(30)), true);
+  assert.equal(await verifyTotp(secret, await at(-75)), false);
+  assert.equal(await verifyTotp(secret, await at(75)), false);
+});
+
 test('codes de secours : usage unique, insensible à la casse', () => {
   const { plain, hashes } = generateBackupCodes();
   assert.equal(plain.length, 10);

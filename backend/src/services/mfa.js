@@ -12,12 +12,16 @@ export const generateSecret = () => otpSecret();
 export const otpauthUri = (email, secret) =>
   generateURI({ secret, label: email, issuer: ISSUER });
 
-/** Vérifie un code TOTP (±1 pas de 30 s pour la dérive d'horloge). */
+/**
+ * Vérifie un code TOTP, ±30 s autour de l'heure du serveur : le code du pas précédent ou
+ * suivant est accepté (saisie à cheval sur un changement de code, horloge un peu décalée).
+ * otplib 13 ignore l'ancienne option `window` : la tolérance s'exprime en secondes.
+ */
 export async function verifyTotp(secret, token) {
   const t = String(token ?? '').replace(/\s/g, '');
   // otplib throws on anything but 6 digits (e.g. a backup code) → treat as "not a TOTP".
   if (!secret || !/^\d{6}$/.test(t)) return false;
-  const { valid } = await otpVerify({ token: t, secret, window: 1 });
+  const { valid } = await otpVerify({ token: t, secret, epochTolerance: 30 });
   return valid === true;
 }
 
