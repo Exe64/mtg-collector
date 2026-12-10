@@ -14,7 +14,7 @@ export default async function seed() {
   const db = new Client({ connectionString: process.env.E2E_DATABASE_URL });
   await db.connect();
   try {
-    await db.query('TRUNCATE users, cards, sets RESTART IDENTITY CASCADE');
+    await db.query('TRUNCATE users, cards, sets, job_status RESTART IDENTITY CASCADE');
     await db.query("INSERT INTO sets (code, name) VALUES ('tst', 'Test Set')");
     await db.query(
       `INSERT INTO cards (scryfall_id, oracle_id, name, name_fr, set_code, set_name, collector_number,

@@ -238,6 +238,18 @@ test('sécurité : changement de mot de passe, la session en cours continue', as
   await expect(page.getByRole('status')).toHaveText(/Mot de passe modifié/);
 });
 
+test('administration : état des jobs et des sauvegardes lisible sans aucun passage enregistré', async () => {
+  await page.goto('/accounts');
+  await expect(page.getByRole('heading', { name: 'Administration' })).toBeVisible();
+  const row = (label) => page.getByText(label, { exact: true }).locator('..');
+  // Base de test vierge de tout passage : chaque job, et le test de restauration, disent « jamais lancé ».
+  for (const label of ['Sync bulk-data', 'Sync noms FR', 'MAJ des prix', 'Cache commandants', 'Dernier test de restauration']) {
+    await expect(row(label)).toContainText('jamais lancé');
+  }
+  await expect(row('Dernier sync bulk')).toContainText('—');
+  await expect(row('Dernière sauvegarde')).toContainText(/dossier non monté|fichier\(s\)/);
+});
+
 test('hors ligne : démarrage sans réseau sur la copie de l\'appareil', async ({ browser }) => {
   // Même compte et même base que les parcours précédents : 1 Lightning Bolt possédé, 2 lignes de wishlist.
   const context = await browser.newContext({ baseURL: BUILT_URL });
