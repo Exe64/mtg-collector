@@ -13,6 +13,44 @@ Backlog consolidé : plans nommés d'après leur issue GitHub (voir `doc/roadmap
 
 ## À faire
 
+### [Issue: #63] Corrections d'inventaire et de prix [PRIORITÉ: HAUTE] [Complexité: M] 🟢
+
+Plan : [`63-corrections-inventaire-prix.md`](63-corrections-inventaire-prix.md)
+
+Huit défauts : bouton − qui ne retire rien sur une carte rangée, import (« Remplacer » sans confirmation, plafond de 1 Mo, aperçus comptés), journal hors transaction, alertes sur la seule cote non-foil, appels Scryfall sans délai ni reprise, groupes de collection tronqués à 500 lignes, pourcentage de complétion incohérent.
+
+---
+
+### [Issue: #64] Exploitation : suivi des jobs, mot de passe, test de restauration, CI sur la pile complète [PRIORITÉ: HAUTE] [Complexité: M] 🟢
+
+Plan : [`64-exploitation-jobs-sauvegardes-ci.md`](64-exploitation-jobs-sauvegardes-ci.md)
+
+Historique des jobs en base et alerte en cas d'échec, changement de mot de passe et commande de secours, test de restauration strict et programmé, CI qui construit les images et vérifie à travers nginx. **Dépend de** : #63.
+
+---
+
+### [Issue: #65] Valeur : mouvements pondérés, alertes réarmables, courbe et rapport hebdomadaire [PRIORITÉ: MOYENNE] [Complexité: M] 🟢
+
+Plan : [`65-valeur-mouvements-alertes-rapport.md`](65-valeur-mouvements-alertes-rapport.md)
+
+Mouvements pondérés par la quantité et « effet marché », alertes réarmables à seuil modifiable, période « Tout » et variation sur la courbe, rapport hebdomadaire dans la cloche et sur Discord.
+
+---
+
+### [Issue: #66] Decks : versions, coût des manquantes, statistiques de mana et mulligan [PRIORITÉ: MOYENNE] [Complexité: M] 🟢
+
+Plan : [`66-decks-versions-manquantes-stats.md`](66-decks-versions-manquantes-stats.md)
+
+Dupliquer un deck, versions (enregistrer, comparer, restaurer), coût des manquantes dans Vérif deck, statistiques de mana et Game Changers, mulligan.
+
+---
+
+### [Issue: #67] Interface alignée sur DESIGN.md [PRIORITÉ: BASSE] [Complexité: S] 🟢
+
+Plan : [`67-interface-alignee-design.md`](67-interface-alignee-design.md)
+
+Confirmations dans la fenêtre de l'application, icônes Lucide à la place des emojis, couleur des réussites, pastilles d'état lisibles sans la couleur. **Dépend de** : #63, #64, #65, #66.
+
 
 ---
 
