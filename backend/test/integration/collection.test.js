@@ -219,6 +219,27 @@ test('intégration mutations de collection', { skip: RUN ? false : 'RUN_DB_TESTS
     assert.deepEqual([dry.body.resolvedLocally, dry.body.needsScryfall, dry.body.invalid], [1, 1, 1]);
   });
 
+  await t.test('#63 owned-by-set : complétion du set de base, variantes hors numérotation exclues', async () => {
+    await reset();
+    await pool.query("UPDATE sets SET printed_size = 10, card_count = 14 WHERE code = 'tst'");
+    // Set de base : n° 7 (Test Elf, déjà en base) et n° 8. Hors set de base : n° 12 et n° 7a.
+    const extra = (n) => `55555555-5555-5555-5555-${String(n).padStart(12, '0')}`;
+    await pool.query(
+      `INSERT INTO cards (scryfall_id, name, set_code, collector_number) VALUES
+         ($1, 'Test Orc', 'tst', '8'), ($2, 'Test Elf sans bord', 'tst', '12'), ($3, 'Test Elf promo', 'tst', '7a')`,
+      [extra(1), extra(2), extra(3)],
+    );
+    const own = (id) => api('post', '/api/collection/adjust').send({ scryfall_id: id, delta: 1 });
+    await own('33333333-3333-3333-3333-333333333333'); // n° 7
+    await own(extra(2)); // n° 12
+    await own(extra(3)); // n° 7a
+    const { body } = await api('get', '/api/collection/owned-by-set');
+    assert.deepEqual(
+      [body.ownedBySet.tst.owned, body.ownedBySet.tst.baseOwned, body.ownedBySet.tst.baseTotal],
+      [3, 1, 2],
+    );
+  });
+
   await t.test('#63 import : les aperçus ne comptent pas dans la limite, fichier trop gros → 413 lisible', async () => {
     const dryRun = () => api('post', '/api/import/csv').field('dryRun', '1').attach('file', Buffer.from('Name,Quantity\nTest Elf,1\n'), 'c.csv');
     // La limite est de 10 imports par quart d'heure : 12 aperçus de suite passent tous.

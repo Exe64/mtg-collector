@@ -147,19 +147,37 @@ router.get('/locations', async (req, res, next) => {
   }
 });
 
-// GET /api/collection/owned-by-set  → { ownedBySet: { <set_code>: nb cartes distinctes possédées } }
+// GET /api/collection/owned-by-set
+// → { ownedBySet: { <set_code>: { owned, value, baseOwned, baseTotal } } }
+// `owned` : impressions distinctes possédées. `baseOwned` / `baseTotal` : complétion du set
+// de base, même règle que le détail d'extension (n° de collecteur entier entre 1 et
+// printed_size, à défaut card_count) pour que tuile et détail affichent le même pourcentage (#63).
 router.get('/owned-by-set', async (req, res, next) => {
   try {
-    const { rows } = await query(
-      `SELECT c.set_code, COUNT(DISTINCT c.scryfall_id)::int AS owned,
-              COALESCE(SUM((${UNIT_EUR}) * e.quantity), 0)::numeric(12,2) AS value_eur
-       FROM collection_entries e JOIN cards c ON c.id = e.card_id
-       WHERE e.user_id = $1 AND c.set_code IS NOT NULL
-       GROUP BY c.set_code`,
-      [req.user.id],
-    );
+    const mine = 'SELECT card_id FROM collection_entries WHERE user_id = $1';
+    const [{ rows }, { rows: base }] = await Promise.all([
+      query(
+        `SELECT c.set_code, COUNT(DISTINCT c.scryfall_id)::int AS owned,
+                COALESCE(SUM((${UNIT_EUR}) * e.quantity), 0)::numeric(12,2) AS value_eur
+         FROM collection_entries e JOIN cards c ON c.id = e.card_id
+         WHERE e.user_id = $1 AND c.set_code IS NOT NULL
+         GROUP BY c.set_code`,
+        [req.user.id],
+      ),
+      query(
+        `SELECT c.set_code, COUNT(*)::int AS base_total,
+                (COUNT(*) FILTER (WHERE c.id IN (${mine})))::int AS base_owned
+         FROM cards c LEFT JOIN sets s ON s.code = c.set_code
+         WHERE c.set_code IN (SELECT set_code FROM cards WHERE id IN (${mine}))
+           AND CASE WHEN c.collector_number ~ '^[0-9]{1,6}$' THEN c.collector_number::int END
+               BETWEEN 1 AND COALESCE(NULLIF(s.printed_size, 0), NULLIF(s.card_count, 0), 2147483647)
+         GROUP BY c.set_code`,
+        [req.user.id],
+      ),
+    ]);
     const ownedBySet = {};
-    for (const r of rows) ownedBySet[r.set_code] = { owned: r.owned, value: Number(r.value_eur) };
+    for (const r of rows) ownedBySet[r.set_code] = { owned: r.owned, value: Number(r.value_eur), baseOwned: 0, baseTotal: 0 };
+    for (const r of base) Object.assign(ownedBySet[r.set_code] || {}, { baseOwned: r.base_owned, baseTotal: r.base_total });
     // Stats communes : l'alias reprend celles de son édition cible
     for (const [alias, target] of Object.entries(SET_ALIASES)) if (ownedBySet[target]) ownedBySet[alias] = ownedBySet[target];
     res.json({ ownedBySet });

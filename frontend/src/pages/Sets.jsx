@@ -88,7 +88,10 @@ export default function Sets() {
             const info = ownedBySet[s.code] || {};
             const owned = info.owned || 0;
             const value = info.value || 0;
-            const pct = s.card_count ? Math.min(100, Math.round((100 * owned) / s.card_count)) : 0;
+            // Complétion du set de base, comme dans le détail de l'extension (#63).
+            const baseTotal = info.baseTotal || s.printed_size || s.card_count || 0;
+            const baseOwned = info.baseOwned || 0;
+            const pct = baseTotal ? Math.min(100, Math.round((100 * baseOwned) / baseTotal)) : 0;
             return (
               <Link
                 key={s.code} to={`/sets/${s.code}`}
@@ -111,7 +114,7 @@ export default function Sets() {
                       <div className="h-full bg-emerald-500" style={{ width: `${pct}%` }} />
                     </div>
                     <div className="flex justify-between text-[11px] text-emerald-400 mt-1">
-                      <span>{owned}/{s.card_count ?? '?'} · {pct}%</span>
+                      <span>{baseOwned}/{baseTotal || '?'} · {pct}%</span>
                       {value > 0 && <span className="font-semibold">{value.toFixed(2)} €</span>}
                     </div>
                   </div>

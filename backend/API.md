@@ -58,7 +58,7 @@ MFA : TOTP (RFC 6238, ±30 s), opt-in par utilisateur ; un code de secours conso
 | POST | `/api/collection/log/:id/undo` | — | `{ applied }` (réapplique le delta inverse sur la même variante) |
 | GET | `/api/collection/locations` | — | `{ locations[] }` (emplacements physiques distincts) |
 | GET | `/api/collection/offline` | — | `{ at, user, collection[], wishlist[] }` : copie compacte pour la consultation hors ligne. Lignes en tableaux : collection `[name, name_fr, set_code, collector_number, finish, language, condition, quantity, location]`, wishlist `[name, name_fr, set_code, collector_number, quantity, target_eur, eur]` |
-| GET | `/api/collection/owned-by-set` | — | `{ ownedBySet: { <code>: { owned, value } } }` |
+| GET | `/api/collection/owned-by-set` | — | `{ ownedBySet: { <code>: { owned, value, baseOwned, baseTotal } } }` (`baseOwned` / `baseTotal` : complétion du set de base, n° de collecteur entier entre 1 et `printed_size`) |
 | GET | `/api/collection/hero-arts` | `limit?=12` (1–30) | `{ source: collection\|catalog, cards: [{ scryfall_id, name, image_uri_small, color_identity }] }` (cartes au hasard pour les fonds du tableau de bord ; rares/mythiques des 6 dernières extensions si la collection est vide) |
 | GET | `/api/collection/owned` | `set?` | `{ owned: { <scryfall_id>: { nonfoil, foil } }, totalEur }` |
 | GET | `/api/collection/printings/:scryfallId` | — | `{ printings: [{ scryfall_id, set_code, set_name, collector_number, nonfoil, foil }] }` (impressions possédées de la même carte) |
