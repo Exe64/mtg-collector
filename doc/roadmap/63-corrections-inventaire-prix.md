@@ -59,7 +59,7 @@ Plusieurs écrans affichent autre chose que ce qui est en base, et l'import peut
 
 - [x] Étape 1 — Bouton − des pages Ajouter et Détail d'extension : retrait direct s'il n'y a qu'une variante, liste de choix sinon (finition gravée comprise) ; compteur recalé sur la réponse du serveur (M · standard → Sonnet)
 - [x] Étape 2 — Import : fenêtre de confirmation pour « Remplacer » avec le nombre d'entrées effacées ; plafond nginx porté à 5 Mo et délai de lecture allongé ; message clair si le fichier est trop gros ; aperçus hors de la limite de requêtes (S · standard → Sonnet)
-- [ ] Étape 3 — Ajout et suppression écrits dans la même transaction que leur ligne de journal (XS · standard → Sonnet)
+- [x] Étape 3 — Ajout et suppression écrits dans la même transaction que leur ligne de journal (XS · standard → Sonnet)
 - [ ] Étape 4 — Alertes et prix cibles : cote foil utilisée quand l'impression n'a pas de cote non-foil (S · standard → Sonnet)
 - [ ] Étape 5 — Appels Scryfall : délai maximal, nouvelles tentatives sur erreur serveur ou réseau, lot en échec isolé, compte rendu du nombre de cartes non mises à jour (S · standard → Sonnet)
 - [ ] Étape 6 — Collection groupée : « 500 sur 1 240 » et bouton « Charger plus » dans chaque groupe (S · standard → Sonnet)

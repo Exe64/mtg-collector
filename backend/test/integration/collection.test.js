@@ -153,6 +153,26 @@ test('intégration mutations de collection', { skip: RUN ? false : 'RUN_DB_TESTS
     assert.deepEqual((await api('get', '/api/collection/variants/pas-un-uuid')).body, { variants: [] });
   });
 
+  await t.test('#63 ajout et suppression : sans ligne de journal, pas de mouvement', async () => {
+    await reset();
+    await adjust(1);
+    const kept = await entry();
+    // Journal rendu inscriptible pour 'add' et 'delete' : l'écriture échoue, tout doit être annulé.
+    await pool.query("ALTER TABLE collection_log ADD CONSTRAINT it_block CHECK (source NOT IN ('add', 'delete')) NOT VALID");
+    try {
+      assert.equal((await api('post', '/api/collection').send({ scryfall_id: bolt, quantity: 2 })).status, 500);
+      assert.equal((await api('delete', `/api/collection/${kept.id}`)).status, 500);
+      assert.equal(await qty(), 1);
+    } finally {
+      await pool.query('ALTER TABLE collection_log DROP CONSTRAINT it_block');
+    }
+    // Sans le blocage : les deux mouvements passent et sont tracés.
+    assert.equal((await api('post', '/api/collection').send({ scryfall_id: bolt, quantity: 2 })).status, 201);
+    assert.equal((await api('delete', `/api/collection/${kept.id}`)).status, 204);
+    assert.equal((await api('delete', `/api/collection/${kept.id}`)).status, 404);
+    assert.equal(await logSum(), await qty());
+  });
+
   // --- Étape 5 : annulation et import --------------------------------------
   await t.test('undo d\'un adjust → inverse appliqué, double undo → 409', async () => {
     await reset();

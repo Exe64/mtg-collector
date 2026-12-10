@@ -332,17 +332,21 @@ router.post('/', validateBody(collectionAddSchema), async (req, res, next) => {
     const card = await ensureCard(scryfall_id);
     if (!card) return res.status(404).json({ error: 'Carte introuvable sur Scryfall' });
 
-    const { rows } = await query(
-      `INSERT INTO collection_entries
-         (user_id, card_id, quantity, finish, condition, language, location, acquired_price, notes)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
-       ON CONFLICT (user_id, card_id, finish, condition, language, location)
-       DO UPDATE SET quantity = collection_entries.quantity + EXCLUDED.quantity
-       RETURNING *`,
-      [req.user.id, card.id, qty, fin, condition, language, location, acquired_price ?? null, notes ?? null],
-    );
-    await logChanges(req.user.id, [{ cardId: card.id, delta: qty, finish: fin, condition, language, location }], 'add');
-    res.status(201).json({ entry: rows[0] });
+    // Entrée et ligne de journal dans la même transaction : pas de mouvement sans trace (#63).
+    const entry = await withTransaction(async (client) => {
+      const { rows } = await client.query(
+        `INSERT INTO collection_entries
+           (user_id, card_id, quantity, finish, condition, language, location, acquired_price, notes)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+         ON CONFLICT (user_id, card_id, finish, condition, language, location)
+         DO UPDATE SET quantity = collection_entries.quantity + EXCLUDED.quantity
+         RETURNING *`,
+        [req.user.id, card.id, qty, fin, condition, language, location, acquired_price ?? null, notes ?? null],
+      );
+      await logChanges(req.user.id, [{ cardId: card.id, delta: qty, finish: fin, condition, language, location }], 'add', client);
+      return rows[0];
+    });
+    res.status(201).json({ entry });
   } catch (err) {
     next(err);
   }
@@ -446,14 +450,19 @@ router.patch('/:id', validateBody(collectionPatchSchema), async (req, res, next)
 // DELETE /api/collection/:id
 router.delete('/:id', async (req, res, next) => {
   try {
-    const { rows } = await query(
-      'DELETE FROM collection_entries WHERE id = $1 AND user_id = $2 RETURNING card_id, quantity, finish, condition, language, location',
-      [req.params.id, req.user.id],
-    );
-    if (!rows[0]) return res.status(404).json({ error: 'Entrée introuvable' });
-    const r = rows[0];
-    await logChanges(req.user.id, [{ cardId: r.card_id, delta: -r.quantity, finish: r.finish, condition: r.condition, language: r.language, location: r.location }], 'delete');
-    res.status(204).end();
+    // Suppression et ligne de journal dans la même transaction : sans la ligne,
+    // le retrait ne serait plus annulable (#63).
+    const found = await withTransaction(async (client) => {
+      const { rows: [r] } = await client.query(
+        'DELETE FROM collection_entries WHERE id = $1 AND user_id = $2 RETURNING card_id, quantity, finish, condition, language, location',
+        [req.params.id, req.user.id],
+      );
+      if (!r) return false;
+      await logChanges(req.user.id, [{ cardId: r.card_id, delta: -r.quantity, finish: r.finish, condition: r.condition, language: r.language, location: r.location }], 'delete', client);
+      return true;
+    });
+    if (!found) return res.status(404).json({ error: 'Entrée introuvable' });
+    return res.status(204).end();
   } catch (err) {
     next(err);
   }
