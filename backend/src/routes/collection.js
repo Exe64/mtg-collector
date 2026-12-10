@@ -55,14 +55,16 @@ router.get('/stats', async (req, res, next) => {
   }
 });
 
-// GET /api/collection/price-movers?days=7&threshold=20&limit=10  → top hausses/baisses + spikes
+// GET /api/collection/price-movers?days=7&threshold=20&limit=10&sort=unit|impact
+//   → top hausses/baisses + spikes + effet marché (somme des impacts sur la période)
 router.get('/price-movers', async (req, res, next) => {
   try {
     const s = await getSettings();
     const days = Math.min(Math.max(Number(req.query.days) || s.default_days, 1), 365);
     const threshold = Math.min(Math.max(Number(req.query.threshold) || s.default_threshold, 1), 1000);
     const limit = Math.min(Math.max(Number(req.query.limit) || 10, 1), 200);
-    res.json(await getPriceMovers(req.user.id, days, threshold, limit));
+    const sort = req.query.sort === 'impact' ? 'impact' : 'unit';
+    res.json(await getPriceMovers(req.user.id, days, threshold, limit, sort));
   } catch (err) {
     next(err);
   }

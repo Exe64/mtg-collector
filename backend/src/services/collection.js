@@ -311,11 +311,14 @@ export async function getStats(userId) {
 /**
  * Mouvements de prix des cartes possédées sur les `days` derniers jours
  * (compare le dernier snapshot au plus récent ≤ date-days) :
- *  - gainers : top 10 des hausses (en € de variation unitaire)
- *  - losers  : top 10 des baisses (en € de variation unitaire)
+ *  - gainers : top 10 des hausses
+ *  - losers  : top 10 des baisses
  *  - spikes  : cartes ayant varié de ≥ threshold % (toutes, plafonné à 50)
+ *  - marketEffect : somme des impacts de toutes les cartes qui ont bougé, hors plafond
+ * Chaque ligne porte `quantity` (exemplaires de la finition suivie) et `impact_eur`
+ * (variation unitaire × quantity). `sort` : 'unit' (variation unitaire) ou 'impact'.
  */
-export async function getPriceMovers(userId, days = 7, threshold = 20, limit = 10) {
+export async function getPriceMovers(userId, days = 7, threshold = 20, limit = 10, sort = 'unit') {
   const { rows } = await query(
     `WITH owned AS (
        -- Finition suivie : celle réellement possédée. Le non-foil prime (cas courant
@@ -324,7 +327,12 @@ export async function getPriceMovers(userId, days = 7, threshold = 20, limit = 1
        SELECT c.id AS card_id, c.scryfall_id, c.name, c.set_code, c.image_uri_small,
               CASE WHEN bool_or(e.finish = 'nonfoil') THEN 'nonfoil'
                    WHEN bool_or(e.finish = 'etched')  THEN 'etched'
-                   ELSE 'foil' END AS finish
+                   ELSE 'foil' END AS finish,
+              -- ponytail: exemplaires de la finition suivie seulement ; une carte possédée en
+              -- plusieurs finitions pèse moins que son vrai total. Une ligne par finition si ça compte.
+              COALESCE(SUM(e.quantity) FILTER (WHERE e.finish = 'nonfoil'),
+                       SUM(e.quantity) FILTER (WHERE e.finish = 'etched'),
+                       SUM(e.quantity))::int AS quantity
        FROM cards c JOIN collection_entries e ON e.card_id = c.id
        WHERE e.user_id = $1
        GROUP BY c.id, c.scryfall_id, c.name, c.set_code, c.image_uri_small
@@ -334,6 +342,7 @@ export async function getPriceMovers(userId, days = 7, threshold = 20, limit = 1
      SELECT o.scryfall_id, o.name, o.set_code, o.image_uri_small, o.finish AS tracked_finish,
             l.eur AS current_eur, r.eur AS past_eur,
             (l.eur - r.eur)::numeric(10,2) AS diff_eur,
+            o.quantity, ((l.eur - r.eur) * o.quantity)::numeric(12,2) AS impact_eur,
             round(((l.eur - r.eur) / NULLIF(r.eur, 0)) * 100, 1) AS pct
      FROM owned o
      CROSS JOIN LATERAL (
@@ -352,10 +361,15 @@ export async function getPriceMovers(userId, days = 7, threshold = 20, limit = 1
   );
 
   const cap = Math.min(Math.max(Number(limit) || 10, 1), 200);
-  const byDiff = (a, b) => Number(b.diff_eur) - Number(a.diff_eur);
+  const key = sort === 'impact' ? 'impact_eur' : 'diff_eur';
+  const byDiff = (a, b) => Number(b[key]) - Number(a[key]);
+  const sum = (list) => Number(list.reduce((total, r) => total + Number(r.impact_eur), 0).toFixed(2));
+  const ups = rows.filter((r) => Number(r.diff_eur) > 0);
+  const downs = rows.filter((r) => Number(r.diff_eur) < 0);
   return {
-    gainers: rows.filter((r) => Number(r.diff_eur) > 0).sort(byDiff).slice(0, cap),
-    losers: rows.filter((r) => Number(r.diff_eur) < 0).sort(byDiff).reverse().slice(0, cap),
+    marketEffect: { eur: sum(rows), gains: sum(ups), losses: sum(downs), cards: rows.length },
+    gainers: ups.sort(byDiff).slice(0, cap),
+    losers: downs.sort(byDiff).reverse().slice(0, cap),
     spikes: rows
       .filter((r) => Math.abs(Number(r.pct)) >= threshold)
       .sort((a, b) => Math.abs(Number(b.pct)) - Math.abs(Number(a.pct)))
