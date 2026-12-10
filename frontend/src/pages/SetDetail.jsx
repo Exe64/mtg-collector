@@ -5,6 +5,7 @@ import { useCardModal } from '../stores/cardModal';
 import LineChart from '../components/charts/LineChart';
 import CardPrice, { refPrice } from '../components/ui/CardPrice';
 import { identityTint } from '../constants';
+import { useVariantRemoval } from '../components/collection/useVariantRemoval';
 
 const FILTERS = [
   { key: 'all', label: 'Toutes' },
@@ -187,8 +188,19 @@ export default function SetDetail() {
     return () => { cancelled = true; };
   }, [code, loadOwned]);
 
+  // Retrait : sur la variante réellement possédée ; compteurs et valeur relus sur le serveur (#63).
+  const removal = useVariantRemoval(() => loadOwned());
+
   async function adjust(card, finish, delta) {
     const id = card.scryfall_id;
+    if (delta < 0) {
+      try {
+        await removal.removeOne(card, (v) => (finish === 'nonfoil') === (v.finish === 'nonfoil'));
+      } catch {
+        loadOwned();
+      }
+      return;
+    }
     // Mise à jour optimiste : même règle que UNIT_EUR côté backend (services/pricing.js),
     // sinon la valeur affichée dérive de celle rechargée au prochain /collection/owned.
     const p = card.prices || {};
@@ -272,6 +284,7 @@ export default function SetDetail() {
 
   return (
     <div>
+      {removal.picker}
       <Link to="/sets" className="inline-block mb-2 text-[11px] uppercase tracking-[0.12em] text-slate-400 hover:text-slate-200">← Extensions</Link>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mb-4">
         <i className={`ss ss-${code} ss-2x text-gold-400`} aria-hidden="true" />

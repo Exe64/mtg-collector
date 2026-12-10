@@ -3,6 +3,7 @@ import { api } from '../api/client';
 import { useCardModal } from '../stores/cardModal';
 import CardPrice from '../components/ui/CardPrice';
 import { CONDITIONS, LANGUAGES, identityStyle } from '../constants';
+import { useVariantRemoval } from '../components/collection/useVariantRemoval';
 
 // Ajout/retrait rapide partagé entre la ligne (desktop) et la carte (mobile).
 // Les compteurs possédés (nonfoil/foil) sont gérés par le parent ; on ne pilote
@@ -11,7 +12,14 @@ import { CONDITIONS, LANGUAGES, identityStyle } from '../constants';
 const ownedKey = (card) => (card.fwb ? `${card.scryfall_id}:fwb` : card.scryfall_id);
 const FWB_LANGS = LANGUAGES.filter((l) => ['fr', 'de', 'it'].includes(l.value));
 
-function useQuickAdd(card, onAdjust) {
+// Variantes visées par le − d'une ligne : même finition (foil = tout sauf normale) et,
+// pour Revised, la ligne Foreign White Border ne compte que les exemplaires non anglais.
+const variantMatch = (card, finish) => (v) =>
+  (finish === 'nonfoil') === (v.finish === 'nonfoil')
+  && (!card.fwb || v.language !== 'en')
+  && (card.fwb || card.set !== '3ed' || v.language === 'en');
+
+function useQuickAdd(card, onAdjust, removeOne) {
   const [condition, setCondition] = useState('NM');
   const [language, setLanguage] = useState(card.fwb ? 'fr' : 'en');
   const [busy, setBusy] = useState(false);
@@ -20,6 +28,17 @@ function useQuickAdd(card, onAdjust) {
   async function adjust(finish, delta) {
     setBusy(true);
     setErr(null);
+    if (delta < 0) {
+      // Retrait : sur la variante réellement possédée, compteur recalé par le serveur (#63).
+      try {
+        await removeOne(card, variantMatch(card, finish), { key: ownedKey(card), finish });
+      } catch (e) {
+        setErr(e.message);
+      } finally {
+        setBusy(false);
+      }
+      return;
+    }
     onAdjust(ownedKey(card), finish, delta); // optimiste
     try {
       await api('/collection/adjust', {
@@ -73,9 +92,9 @@ function QtyCtl({ label, count, accent, onMinus, onPlus, disabled }) {
 const cardCanFoil = (card) => !card.finishes?.length || card.finishes.some((f) => f !== 'nonfoil');
 
 // Ligne de résultat (desktop)
-function ResultRow({ card, owned, onAdjust }) {
+function ResultRow({ card, owned, onAdjust, removeOne }) {
   const openCard = useCardModal((s) => s.open);
-  const c = useQuickAdd(card, onAdjust);
+  const c = useQuickAdd(card, onAdjust, removeOne);
   const o = owned || { nonfoil: 0, foil: 0 };
   return (
     <tr style={identityStyle(card.color_identity)} className="border-t border-slate-800 hover:bg-slate-800/40">
@@ -112,9 +131,9 @@ function ResultRow({ card, owned, onAdjust }) {
 }
 
 // Carte de résultat (mobile)
-function ResultCard({ card, owned, onAdjust }) {
+function ResultCard({ card, owned, onAdjust, removeOne }) {
   const openCard = useCardModal((s) => s.open);
-  const c = useQuickAdd(card, onAdjust);
+  const c = useQuickAdd(card, onAdjust, removeOne);
   const o = owned || { nonfoil: 0, foil: 0 };
   return (
     <li style={identityStyle(card.color_identity)} className="bg-slate-800 border border-white/[0.06] rounded-xl p-2 pl-3">
@@ -196,6 +215,10 @@ export default function Add() {
       return { ...o, [id]: { ...cur, [finish]: Math.max(0, (cur[finish] || 0) + delta) } };
     });
   }
+
+  const removal = useVariantRemoval((card, ctx, remaining) => setOwned((o) => (
+    { ...o, [ctx.key]: { nonfoil: 0, foil: 0, ...o[ctx.key], [ctx.finish]: remaining } }
+  )));
 
   const COLOR_Q = { W: 'w', U: 'u', B: 'b', R: 'r', G: 'g', M: 'm', C: 'c' };
 
@@ -300,11 +323,12 @@ export default function Add() {
         )}
       </div>
 
+      {removal.picker}
       {results.length > 0 && (
         <>
           {/* Mobile : cartes */}
           <ul className="sm:hidden space-y-2">
-            {results.map((c) => <ResultCard key={`${c.scryfall_id}:${c.set}`} card={c} owned={owned[ownedKey(c)]} onAdjust={adjustOwned} />)}
+            {results.map((c) => <ResultCard key={`${c.scryfall_id}:${c.set}`} card={c} owned={owned[ownedKey(c)]} onAdjust={adjustOwned} removeOne={removal.removeOne} />)}
           </ul>
           {/* Desktop : tableau */}
           <div className="hidden sm:block overflow-x-auto rounded-lg border border-slate-800">
@@ -320,7 +344,7 @@ export default function Add() {
                 </tr>
               </thead>
               <tbody>
-                {results.map((c) => <ResultRow key={`${c.scryfall_id}:${c.set}`} card={c} owned={owned[ownedKey(c)]} onAdjust={adjustOwned} />)}
+                {results.map((c) => <ResultRow key={`${c.scryfall_id}:${c.set}`} card={c} owned={owned[ownedKey(c)]} onAdjust={adjustOwned} removeOne={removal.removeOne} />)}
               </tbody>
             </table>
           </div>

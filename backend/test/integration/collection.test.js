@@ -136,6 +136,23 @@ test('intégration mutations de collection', { skip: RUN ? false : 'RUN_DB_TESTS
     assert.equal((await api('post', `/api/collection/log/${move.id}/undo`)).status, 400);
   });
 
+  // --- #63 : le − vise la variante réellement possédée ----------------------
+  await t.test('#63 variants : variantes de l\'impression ; adjust −1 dit ce qui a été retiré', async () => {
+    await reset();
+    await adjust(2, { location: 'Classeur A' });
+    await adjust(1, { finish: 'etched', condition: 'EX', language: 'fr' });
+    const { body } = await api('get', `/api/collection/variants/${bolt}`);
+    assert.deepEqual(
+      body.variants.map((v) => [v.finish, v.condition, v.language, v.location, v.quantity]),
+      [['etched', 'EX', 'fr', '', 1], ['nonfoil', 'NM', 'en', 'Classeur A', 2]],
+    );
+    // Variante par défaut absente : rien n'est retiré, et la réponse le dit.
+    assert.deepEqual((await adjust(-1)).body, { applied: 0, quantity: 0 });
+    assert.deepEqual((await adjust(-1, { location: 'Classeur A' })).body, { applied: -1, quantity: 1 });
+    assert.equal(await qty(), 2);
+    assert.deepEqual((await api('get', '/api/collection/variants/pas-un-uuid')).body, { variants: [] });
+  });
+
   // --- Étape 5 : annulation et import --------------------------------------
   await t.test('undo d\'un adjust → inverse appliqué, double undo → 409', async () => {
     await reset();

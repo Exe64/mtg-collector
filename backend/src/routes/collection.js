@@ -16,6 +16,7 @@ const router = Router();
 router.param('id', intParam);
 router.use(requireAuth); // toutes les routes /api/collection sont protégées + isolées
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const PATCHABLE = ['quantity', 'condition', 'notes', 'finish', 'language', 'location', 'acquired_price', 'acquired_at'];
 
 // GET /api/collection?page&pageSize&sort&order&q&set&color&type&rarity&condition&finish&language
@@ -233,9 +234,7 @@ router.get('/owned', async (req, res, next) => {
 // Toutes les impressions possédées de la même carte (même oracle_id, ou même nom à défaut).
 router.get('/printings/:scryfallId', async (req, res, next) => {
   try {
-    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(req.params.scryfallId)) {
-      return res.json({ printings: [] });
-    }
+    if (!UUID_RE.test(req.params.scryfallId)) return res.json({ printings: [] });
     const { rows } = await query(
       `WITH ref AS (SELECT oracle_id, name FROM cards WHERE scryfall_id = $2::uuid LIMIT 1)
        SELECT c.scryfall_id, c.set_code, c.set_name, c.collector_number,
@@ -258,7 +257,6 @@ router.get('/printings/:scryfallId', async (req, res, next) => {
 router.post('/owned-ids', async (req, res, next) => {
   try {
     // Filtre aux UUID valides (le cast ::uuid[] sur un id malformé renverrait un 500).
-    const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
     const ids = (Array.isArray(req.body?.ids) ? req.body.ids : [])
       .filter((id) => typeof id === 'string' && UUID_RE.test(id))
       .slice(0, 300);
@@ -286,7 +284,26 @@ router.post('/owned-ids', async (req, res, next) => {
   }
 });
 
-// POST /api/collection/adjust  (+/- rapide sur la variante par défaut nonfoil/NM/en)
+// GET /api/collection/variants/:scryfallId  → { variants: [{finish, condition, language, location, quantity}] }
+// Variantes possédées de cette impression : le bouton − doit viser une variante exacte (#63).
+router.get('/variants/:scryfallId', async (req, res, next) => {
+  try {
+    if (!UUID_RE.test(req.params.scryfallId)) return res.json({ variants: [] });
+    const { rows } = await query(
+      `SELECT e.finish, e.condition, e.language, e.location, e.quantity
+       FROM collection_entries e JOIN cards c ON c.id = e.card_id
+       WHERE e.user_id = $1 AND c.scryfall_id = $2::uuid
+       ORDER BY e.location, e.condition, e.language, e.finish`,
+      [req.user.id, req.params.scryfallId],
+    );
+    return res.json({ variants: rows });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+// POST /api/collection/adjust  (+/- rapide sur une variante ; par défaut nonfoil/NM/en/sans emplacement)
+// → { quantity, applied } : `applied` vaut 0 quand la variante visée n'existe pas.
 router.post('/adjust', validateBody(collectionAdjustSchema), async (req, res, next) => {
   try {
     const { scryfall_id, delta: d, finish, condition, language, location } = req.body;
@@ -295,12 +312,12 @@ router.post('/adjust', validateBody(collectionAdjustSchema), async (req, res, ne
 
     // Une transaction : la variante est verrouillée (FOR UPDATE) ou upsertée, et
     // le journal n'est écrit que si le mouvement l'est aussi.
-    const quantity = await withTransaction(async (client) => {
-      const r = await applyDelta(client, req.user.id, card.id, [finish, condition, language, location], d);
-      await logChanges(req.user.id, [{ cardId: card.id, delta: r.applied, finish, condition, language, location }], 'adjust', client);
-      return r.quantity;
+    const r = await withTransaction(async (client) => {
+      const out = await applyDelta(client, req.user.id, card.id, [finish, condition, language, location], d);
+      await logChanges(req.user.id, [{ cardId: card.id, delta: out.applied, finish, condition, language, location }], 'adjust', client);
+      return out;
     });
-    return res.json({ quantity });
+    return res.json(r);
   } catch (err) {
     return next(err);
   }
