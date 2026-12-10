@@ -15,8 +15,11 @@ function JobLine({ label, job, runningLabel }) {
   let state = <span className="text-slate-500">jamais lancé ici</span>;
   if (job?.running) state = <span className="text-gold-300">⏳ {runningLabel} (depuis {fmtDate(job.startedAt)})</span>;
   else if (job?.finishedAt) {
+    // Job de prix : cartes dont le prix n'a pas pu être rafraîchi (lot Scryfall en échec) ou
+    // que Scryfall ne connaît plus — leur prix affiché date du passage précédent.
+    const stale = (job.info?.failed || 0) + (job.info?.notFound || 0);
     state = job.ok
-      ? <span className="text-emerald-400">✓ terminé {fmtDate(job.finishedAt)}</span>
+      ? <span className="text-emerald-400">✓ terminé {fmtDate(job.finishedAt)}{stale > 0 && <span className="text-gold-300"> · {stale} carte(s) non mise(s) à jour</span>}</span>
       : <span className="text-rose-400">✗ échec : {job.error}</span>;
   }
   return <div className="flex justify-between gap-2 text-xs"><span className="text-slate-400">{label}</span>{state}</div>;

@@ -11,51 +11,52 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const HEADERS = { 'User-Agent': USER_AGENT, Accept: 'application/json' };
 
-async function doFetch(path, attempt = 0) {
-  const res = await fetch(`${BASE}${path}`, { headers: HEADERS });
+const TIMEOUT_MS = 15000;
+const fail = (message, status) => Object.assign(new Error(message), { status });
 
-  // 429 → backoff exponentiel (respecte Retry-After si présent)
-  if (res.status === 429) {
-    if (attempt >= 4) {
-      throw Object.assign(new Error('Scryfall 429 (max retries)'), { status: 429 });
-    }
-    const retryAfter = Number(res.headers.get('retry-after')) || 0;
-    const wait = retryAfter * 1000 || Math.min(2 ** attempt * 250, 4000);
+// Un appel Scryfall : délai maximal, puis nouvelles tentatives bornées avec attente
+// croissante — 4 sur 429 (en respectant Retry-After), 2 sur erreur serveur ou panne
+// réseau (délai dépassé compris). Sans cela, une erreur passagère faisait perdre tout
+// un passage du job de prix (#63).
+async function call(path, init = {}, attempt = 0) {
+  const backoff = Math.min(2 ** attempt * 250, 4000);
+  const retry = async (max, wait, err) => {
+    if (attempt >= max) throw err;
     await sleep(wait);
-    return doFetch(path, attempt + 1);
+    return call(path, init, attempt + 1);
+  };
+  let res;
+  try {
+    res = await fetch(`${BASE}${path}`, {
+      ...init,
+      headers: { ...HEADERS, ...init.headers },
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
+  } catch (e) {
+    return retry(2, backoff, fail(`Scryfall injoignable : ${e.message}`, 503));
   }
+  if (res.status === 429) {
+    const retryAfter = Number(res.headers.get('retry-after')) || 0;
+    return retry(4, retryAfter * 1000 || backoff, fail('Scryfall 429 (max retries)', 429));
+  }
+  if (res.status >= 500) return retry(2, backoff, fail(`Scryfall ${res.status}`, res.status));
+  return res;
+}
 
+async function doFetch(path) {
+  const res = await call(path);
   // 404 → pas de résultat (ex. recherche vide) : on remonte null
   if (res.status === 404) return null;
-
-  if (!res.ok) {
-    const body = await res.text();
-    throw Object.assign(new Error(`Scryfall ${res.status}: ${body.slice(0, 200)}`), {
-      status: res.status,
-    });
-  }
+  if (!res.ok) throw fail(`Scryfall ${res.status}: ${(await res.text()).slice(0, 200)}`, res.status);
   return res.json();
 }
 
 const request = (path) => queue.add(() => doFetch(path));
 
 // POST (utilisé par /cards/collection pour la sync prix par lots de 75)
-async function doPost(path, body, attempt = 0) {
-  const res = await fetch(`${BASE}${path}`, {
-    method: 'POST',
-    headers: { ...HEADERS, 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  });
-  if (res.status === 429) {
-    if (attempt >= 4) throw Object.assign(new Error('Scryfall 429 (max retries)'), { status: 429 });
-    const retryAfter = Number(res.headers.get('retry-after')) || 0;
-    await sleep(retryAfter * 1000 || Math.min(2 ** attempt * 250, 4000));
-    return doPost(path, body, attempt + 1);
-  }
-  if (!res.ok) {
-    const t = await res.text();
-    throw Object.assign(new Error(`Scryfall ${res.status}: ${t.slice(0, 200)}`), { status: res.status });
-  }
+async function doPost(path, body) {
+  const res = await call(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  if (!res.ok) throw fail(`Scryfall ${res.status}: ${(await res.text()).slice(0, 200)}`, res.status);
   return res.json();
 }
 

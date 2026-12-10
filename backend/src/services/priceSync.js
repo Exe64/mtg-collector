@@ -1,4 +1,5 @@
 import { query } from '../config/db.js';
+import { logger } from '../config/logger.js';
 import * as scryfall from './scryfall.js';
 import { mapScryfallCard, upsertResilient } from './cards.js';
 
@@ -15,6 +16,10 @@ const TRACKED_CARDS = `
 /**
  * Met à jour les prix des cartes suivies (collection, wishlist, alertes) via
  * POST /cards/collection (lots de 75), puis archive l'historique du jour.
+ * Un lot encore en échec après les nouvelles tentatives est écarté : ses cartes
+ * gardent leur prix précédent et sont comptées dans `failed` (#63). Si aucun lot
+ * ne passe, le job échoue : un relevé entièrement périmé ne doit pas passer pour frais.
+ * Renvoie { updated, failed, notFound }.
  */
 export async function syncCollectionPrices() {
   const { rows } = await query(
@@ -23,16 +28,27 @@ export async function syncCollectionPrices() {
   );
 
   let updated = 0;
+  let failed = 0;
+  let notFound = 0;
   for (let i = 0; i < rows.length; i += BATCH) {
     const chunk = rows.slice(i, i + BATCH);
-    // eslint-disable-next-line no-await-in-loop -- lots séquentiels (rate-limit Scryfall)
-    const data = await scryfall.getCardsCollection(chunk.map((r) => ({ id: r.scryfall_id })));
+    let data;
+    try {
+      // eslint-disable-next-line no-await-in-loop -- lots séquentiels (rate-limit Scryfall)
+      data = await scryfall.getCardsCollection(chunk.map((r) => ({ id: r.scryfall_id })));
+    } catch (err) {
+      failed += chunk.length;
+      logger.warn({ err: err.message, cards: chunk.length }, 'sync prix : lot écarté après nouvelles tentatives');
+      continue;
+    }
+    notFound += data?.not_found?.length || 0;
     // eslint-disable-next-line no-await-in-loop -- un INSERT multi-lignes par lot (cartes déjà locales → sets présents)
     updated += await upsertResilient((data?.data || []).map(mapScryfallCard));
   }
+  if (rows.length && failed === rows.length) throw new Error('Scryfall injoignable : aucun prix mis à jour');
 
   await appendCardPriceHistory();
-  return updated;
+  return { updated, failed, notFound };
 }
 
 /** Archive le prix du jour pour chaque carte suivie (alimente la courbe carte). */

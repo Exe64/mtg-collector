@@ -242,7 +242,7 @@ test('intégration mutations de collection', { skip: RUN ? false : 'RUN_DB_TESTS
       data: tracked.map((c) => ({ id: c.scryfall_id, name: c.name, prices: { eur: '1.50' }, legalities: {} })),
     }), { status: 200, headers: { 'content-type': 'application/json' } });
     try {
-      assert.equal(await syncCollectionPrices(), tracked.length);
+      assert.deepEqual(await syncCollectionPrices(), { updated: tracked.length, failed: 0, notFound: 0 });
     } finally {
       globalThis.fetch = realFetch;
     }
@@ -250,6 +250,47 @@ test('intégration mutations de collection', { skip: RUN ? false : 'RUN_DB_TESTS
     assert.equal(Number(rows[0].prices_eur), 1.5);
     const hist = await pool.query('SELECT COUNT(*)::int AS n FROM card_price_history WHERE snapshot_date = CURRENT_DATE');
     assert.equal(hist.rows[0].n, tracked.length);
+  });
+
+  await t.test('#63 Scryfall : erreur passagère retentée, lot en échec écarté, panne totale → échec du job', async () => {
+    const { syncCollectionPrices } = await import('../../src/services/priceSync.js');
+    const realFetch = globalThis.fetch;
+    // 80 cartes suivies de plus : deux lots de 75 au maximum.
+    await pool.query("INSERT INTO cards (scryfall_id, name) SELECT gen_random_uuid(), 'Lot ' || g FROM generate_series(1, 80) g");
+    await pool.query(
+      `INSERT INTO collection_entries (user_id, card_id, quantity, finish, condition, language, location)
+       SELECT (SELECT id FROM users LIMIT 1), id, 1, 'nonfoil', 'NM', 'en', '' FROM cards WHERE name LIKE 'Lot %'`,
+    );
+    const names = new Map((await pool.query('SELECT scryfall_id, name FROM cards')).rows.map((c) => [c.scryfall_id, c.name]));
+    const total = (await pool.query('SELECT COUNT(DISTINCT card_id)::int AS n FROM collection_entries')).rows[0].n;
+    const idsOf = (init) => JSON.parse(init.body).identifiers.map((i) => i.id);
+    const ok = (ids) => new Response(JSON.stringify({
+      not_found: [],
+      data: ids.map((id) => ({ id, name: names.get(id), prices: { eur: '2.00' }, legalities: {} })),
+    }), { status: 200, headers: { 'content-type': 'application/json' } });
+    try {
+      // Deux réponses 503 puis Scryfall répond : rien n'est perdu.
+      let calls = 0;
+      globalThis.fetch = async (url, init) => { calls += 1; return calls <= 2 ? new Response('down', { status: 503 }) : ok(idsOf(init)); };
+      assert.deepEqual(await syncCollectionPrices(), { updated: total, failed: 0, notFound: 0 });
+
+      // Un lot reste en échec : il est écarté, l'autre passe, l'historique du jour est écrit.
+      let bad = null;
+      globalThis.fetch = async (url, init) => {
+        const ids = idsOf(init);
+        bad ??= ids[0];
+        return ids[0] === bad ? new Response('down', { status: 503 }) : ok(ids);
+      };
+      assert.deepEqual(await syncCollectionPrices(), { updated: total - 75, failed: 75, notFound: 0 });
+      const hist = await pool.query('SELECT COUNT(*)::int AS n FROM card_price_history WHERE snapshot_date = CURRENT_DATE');
+      assert.equal(hist.rows[0].n, total);
+
+      // Scryfall injoignable pour tous les lots : le job échoue au lieu d'écrire un relevé périmé.
+      globalThis.fetch = async () => { throw new TypeError('fetch failed'); };
+      await assert.rejects(syncCollectionPrices(), /aucun prix mis à jour/);
+    } finally {
+      globalThis.fetch = realFetch;
+    }
   });
 });
 

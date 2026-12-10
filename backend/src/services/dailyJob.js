@@ -20,17 +20,21 @@ async function pingHealthcheck(suffix = '') {
   } catch { /* best-effort */ }
 }
 
-/** Job quotidien : MAJ prix des cartes possédées + snapshots + alertes + purge des refresh tokens. */
+/**
+ * Job quotidien : MAJ prix des cartes possédées + snapshots + alertes + purge des refresh tokens.
+ * Renvoie le compte rendu affiché dans l'Administration : { updated, failed, notFound, alertsFired }.
+ */
 export async function runDailyJob() {
   const t0 = Date.now();
   logger.info('job quotidien : démarrage');
   try {
-    const updated = await syncCollectionPrices();
+    const prices = await syncCollectionPrices();
     await runSnapshots();
     const alertsFired = await evaluateAlerts();
     const { rowCount } = await query('DELETE FROM refresh_tokens WHERE expires_at < NOW()');
-    logger.info(`job quotidien terminé : ${updated} prix MAJ, snapshots écrits, ${alertsFired} alerte(s) déclenchée(s), ${rowCount} tokens expirés purgés (${((Date.now() - t0) / 1000).toFixed(0)} s)`);
+    logger.info(`job quotidien terminé : ${prices.updated} prix MAJ, ${prices.failed} carte(s) non mise(s) à jour, ${prices.notFound} introuvable(s) chez Scryfall, snapshots écrits, ${alertsFired} alerte(s) déclenchée(s), ${rowCount} tokens expirés purgés (${((Date.now() - t0) / 1000).toFixed(0)} s)`);
     await pingHealthcheck();
+    return { ...prices, alertsFired };
   } catch (err) {
     await pingHealthcheck('/fail');
     throw err;
