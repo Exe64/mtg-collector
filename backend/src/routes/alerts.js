@@ -15,8 +15,8 @@ const router = Router();
 router.use(requireAuth);
 router.param('id', intParam);
 
-// Plafond : la colonne est un NUMERIC(10,2).
-const threshold = z.coerce.number().positive('seuil > 0').max(99999999, 'seuil trop élevé');
+// Bornes : la colonne est un NUMERIC(10,2) strictement positif (0,004 s'y arrondirait à 0).
+const threshold = z.coerce.number().min(0.01, 'seuil > 0').max(99999999, 'seuil trop élevé');
 const alertSchema = z.object({
   scryfall_id: z.guid({ message: 'scryfall_id invalide' }),
   direction: z.enum(['below', 'above']),

@@ -12,6 +12,7 @@ const LABELS = {
   'sync-fr': 'Sync noms FR',
   'commander-cache': 'Cache commandants',
   'update-check': 'Vérification des mises à jour',
+  'weekly-report': 'Rapport hebdomadaire',
 };
 
 /** Runs en cours dans ce processus : { <name>: { running, startedAt } }. */

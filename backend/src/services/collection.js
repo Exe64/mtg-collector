@@ -310,7 +310,7 @@ export async function getStats(userId) {
 
 /**
  * Mouvements de prix des cartes possédées sur les `days` derniers jours
- * (compare le dernier snapshot au plus récent ≤ date-days) :
+ * (compare le dernier snapshot au plus récent ≤ date-days, vieux de deux périodes au plus) :
  *  - gainers : top 10 des hausses
  *  - losers  : top 10 des baisses
  *  - spikes  : cartes ayant varié de ≥ threshold % (toutes, plafonné à 50)
@@ -354,6 +354,9 @@ export async function getPriceMovers(userId, days = 7, threshold = 20, limit = 1
        SELECT (${HIST_EUR_BY_FINISH}) AS eur
        FROM card_price_history h
        WHERE h.card_id = o.card_id AND h.snapshot_date <= l.snapshot_date - $2::int
+         -- Pas plus vieux que deux périodes : après un trou d'historique (carte revendue puis
+         -- rachetée, arrêt de plusieurs semaines), une vieille cote ne passe pas pour celle de la période.
+         AND h.snapshot_date >= l.snapshot_date - 2 * $2::int
        ORDER BY h.snapshot_date DESC LIMIT 1
      ) r
      WHERE r.eur > 0 AND l.eur IS NOT NULL AND l.eur <> r.eur`,

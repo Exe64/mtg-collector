@@ -26,12 +26,13 @@ test('intégration valeur : mouvements, alertes, courbe, rapport', { skip: RUN ?
   // Bolt : +0,50 € l'unité, 10 exemplaires. Ring : +2 € l'unité, 1 exemplaire.
   // Mox : −3 € l'unité en non-foil (2 exemplaires), possédée aussi en foil (5, non suivis).
   // Promo : impression foil uniquement, −1 € l'unité, 3 exemplaires. Forêt : prix inchangé.
+  // Revenante : rachetée après un trou d'historique, sa dernière cote connue date de 60 jours.
   await pool.query(
     `INSERT INTO cards (scryfall_id, name, type_line, prices_eur, prices_eur_foil) VALUES
        ($1, 'Lightning Bolt', 'Instant', 1.50, NULL), ($2, 'Sol Ring', 'Artifact', 5.00, NULL),
        ($3, 'Mox Opal', 'Artifact', 60.00, 90.00), ($4, 'Promo Foil', 'Creature', NULL, 4.00),
-       ($5, 'Forest', 'Basic Land', 0.10, NULL)`,
-    [1, 2, 3, 4, 5].map(id),
+       ($5, 'Forest', 'Basic Land', 0.10, NULL), ($6, 'Revenante', 'Creature', 40.00, NULL)`,
+    [1, 2, 3, 4, 5, 6].map(id),
   );
   const reg = await request(app).post('/api/auth/register').send({ email: 'value@test.io', password: 'Password1', display_name: 'Value' });
   assert.equal(reg.status, 201);
@@ -40,7 +41,7 @@ test('intégration valeur : mouvements, alertes, courbe, rapport', { skip: RUN ?
   await pool.query(
     `INSERT INTO collection_entries (user_id, card_id, quantity, finish) VALUES
        ($1, 1, 10, 'nonfoil'), ($1, 2, 1, 'nonfoil'), ($1, 3, 2, 'nonfoil'), ($1, 3, 5, 'foil'),
-       ($1, 4, 3, 'foil'), ($1, 5, 20, 'nonfoil')`,
+       ($1, 4, 3, 'foil'), ($1, 5, 20, 'nonfoil'), ($1, 6, 1, 'nonfoil')`,
     [userId],
   );
   await pool.query(
@@ -49,7 +50,8 @@ test('intégration valeur : mouvements, alertes, courbe, rapport', { skip: RUN ?
        (2, CURRENT_DATE - 7, 3.00, NULL), (2, CURRENT_DATE, 5.00, NULL),
        (3, CURRENT_DATE - 7, 63.00, 80.00), (3, CURRENT_DATE, 60.00, 90.00),
        (4, CURRENT_DATE - 7, NULL, 5.00), (4, CURRENT_DATE, NULL, 4.00),
-       (5, CURRENT_DATE - 7, 0.10, NULL), (5, CURRENT_DATE, 0.10, NULL)`,
+       (5, CURRENT_DATE - 7, 0.10, NULL), (5, CURRENT_DATE, 0.10, NULL),
+       (6, CURRENT_DATE - 60, 10.00, NULL), (6, CURRENT_DATE, 40.00, NULL)`,
   );
 
   await t.test('mouvements : quantité de la finition suivie, impact total, tri au choix, effet marché', async () => {
@@ -76,6 +78,12 @@ test('intégration valeur : mouvements, alertes, courbe, rapport', { skip: RUN ?
     const capped = (await as('get', '/api/collection/price-movers?days=7&sort=impact&limit=1')).body;
     assert.deepEqual([names(capped.gainers), names(capped.losers)], [['Lightning Bolt'], ['Mox Opal']]);
     assert.deepEqual(capped.marketEffect, impact.marketEffect);
+
+    // Trou d'historique : une cote vieille de 60 jours n'est pas celle « d'il y a 7 jours »
+    // (référence vieille de deux périodes au plus) ; sur 45 jours, elle l'est.
+    assert.ok(![...impact.gainers, ...impact.spikes].some((m) => m.name === 'Revenante'));
+    const wide = (await as('get', '/api/collection/price-movers?days=45&sort=impact')).body;
+    assert.deepEqual(wide.gainers.map((m) => [m.name, Number(m.impact_eur)]), [['Revenante', 30]]);
   });
 
   await t.test('alertes : réarmement, nouveau seuil, refus des valeurs invalides et des alertes d\'un autre compte', async () => {
@@ -101,8 +109,9 @@ test('intégration valeur : mouvements, alertes, courbe, rapport', { skip: RUN ?
     assert.deepEqual([(await alert()).active, Number((await alert()).threshold_eur)], [true, 1]);
     assert.equal(await evaluateAlerts(), 0);
 
-    const refused = await Promise.all([{ threshold_eur: 0 }, { threshold_eur: -3 }, { threshold_eur: 'cher' }, { threshold_eur: 1e9 }].map((b) => patch(b)));
-    assert.deepEqual(refused.map((r) => r.status), [400, 400, 400, 400]);
+    const refused = await Promise.all([{ threshold_eur: 0 }, { threshold_eur: -3 }, { threshold_eur: 'cher' }, { threshold_eur: 1e9 }, { threshold_eur: 0.004 }].map((b) => patch(b)));
+    assert.deepEqual(refused.map((r) => r.status), [400, 400, 400, 400, 400]);
+    assert.equal((await as('post', '/api/alerts').send({ scryfall_id: id(2), direction: 'above', threshold_eur: 0.004 })).status, 400);
     assert.equal((await patch({}, 999999)).status, 404);
     assert.equal((await patch({}, 'abc')).status, 400);
     assert.equal((await as('delete', '/api/alerts/abc')).status, 400);
@@ -166,7 +175,8 @@ test('intégration valeur : mouvements, alertes, courbe, rapport', { skip: RUN ?
 
     // Moins d'une semaine d'historique : valeur donnée, pas de variation inventée.
     await pool.query('DELETE FROM collection_snapshots WHERE user_id = $1 AND snapshot_date < CURRENT_DATE', [userId]);
-    assert.match(await weeklyMessage(userId), /^Rapport de la semaine : collection à 100,00 €\. Pas encore une semaine d'historique/);
+    // Rien n'a été comparé : pas de phrase sur l'effet marché non plus.
+    assert.equal(await weeklyMessage(userId), 'Rapport de la semaine : collection à 100,00 €. Pas encore une semaine d\'historique pour mesurer la variation.');
 
     // Job de prix en panne : dernier relevé vieux de 3 jours → le rapport le dit, sans variation.
     await pool.query(
@@ -180,6 +190,20 @@ test('intégration valeur : mouvements, alertes, courbe, rapport', { skip: RUN ?
     await pool.query('DELETE FROM collection_snapshots WHERE user_id = $1', [userId]);
     assert.equal(await weeklyMessage(userId), null);
     assert.deepEqual((await as('post', '/api/alerts/report/send')).body, { message: null });
+    assert.equal((await reports()).length, 2);
+
+    // Collection vidée : son dernier relevé reste en base pour toujours, mais plus de rapport,
+    // et surtout pas un faux « prix non mis à jour » chaque lundi.
+    await pool.query(
+      `INSERT INTO collection_snapshots (user_id, total_value_eur, total_value_usd, card_count, unique_card_count, snapshot_date)
+       VALUES ($1, 1234, 0, 40, 6, CURRENT_DATE - 20)`,
+      [userId],
+    );
+    assert.match(await weeklyMessage(userId), /Les prix n'ont pas été mis à jour/);
+    await pool.query('DELETE FROM collection_entries WHERE user_id = $1', [userId]);
+    assert.equal(await weeklyMessage(userId), null);
+    await as('put', '/api/alerts/report').send({ enabled: true });
+    assert.deepEqual(await runWeeklyReport(), { reports: 0 });
     assert.equal((await reports()).length, 2);
   });
 });

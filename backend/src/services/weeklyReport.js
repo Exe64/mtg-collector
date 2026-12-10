@@ -8,8 +8,8 @@ const signed = (v) => `${Number(v) > 0 ? '+' : Number(v) < 0 ? '−' : ''}${euro
 const mover = (m) => `${m.name}${m.quantity > 1 ? ` ×${m.quantity}` : ''} (${signed(m.impact_eur)})`;
 
 /**
- * Texte du rapport d'un compte, ou null sans aucun relevé de valeur (collection vide ou
- * job de prix jamais passé). Le rapport dit la fraîcheur de ce qu'il résume : si le dernier
+ * Texte du rapport d'un compte, ou null si sa collection est vide ou n'a encore aucun relevé
+ * de valeur (job de prix jamais passé). Le rapport dit la fraîcheur de ce qu'il résume : si le dernier
  * relevé a plus d'un jour, les prix ne sont plus mis à jour et aucune variation n'est donnée,
  * plutôt qu'une variation nulle qui passerait pour une semaine calme.
  */
@@ -17,7 +17,10 @@ export async function weeklyMessage(userId) {
   const { rows: [last] } = await query(
     `SELECT total_value_eur, to_char(snapshot_date, 'DD/MM/YYYY') AS day,
             CURRENT_DATE - snapshot_date AS age
-     FROM collection_snapshots WHERE user_id = $1 ORDER BY snapshot_date DESC LIMIT 1`,
+     FROM collection_snapshots
+     -- Une collection vidée garde son dernier relevé pour toujours : sans carte, pas de rapport.
+     WHERE user_id = $1 AND EXISTS (SELECT 1 FROM collection_entries WHERE user_id = $1)
+     ORDER BY snapshot_date DESC LIMIT 1`,
     [userId],
   );
   if (!last) return null;
@@ -35,21 +38,19 @@ export async function weeklyMessage(userId) {
      ORDER BY snapshot_date DESC LIMIT 1`,
     [userId],
   );
-  const parts = [];
-  if (ref) {
-    const delta = Number(last.total_value_eur) - Number(ref.total_value_eur);
-    // Pas de pourcentage depuis une valeur nulle.
-    const pct = Number(ref.total_value_eur) > 0
-      ? `, ${delta < 0 ? '−' : '+'}${Math.abs((delta / Number(ref.total_value_eur)) * 100).toFixed(1).replace('.', ',')} %`
-      : '';
-    parts.push(`${head} (${signed(delta)}${pct} depuis le ${ref.day}).`);
-  } else {
-    parts.push(`${head}. Pas encore une semaine d'historique pour mesurer la variation.`);
-  }
+  // Sans une semaine de relevés, rien n'a été comparé : ni variation ni effet marché à annoncer.
+  if (!ref) return `${head}. Pas encore une semaine d'historique pour mesurer la variation.`;
+
+  const delta = Number(last.total_value_eur) - Number(ref.total_value_eur);
+  // Pas de pourcentage depuis une valeur nulle.
+  const pct = Number(ref.total_value_eur) > 0
+    ? `, ${delta < 0 ? '−' : '+'}${Math.abs((delta / Number(ref.total_value_eur)) * 100).toFixed(1).replace('.', ',')} %`
+    : '';
+  const parts = [`${head} (${signed(delta)}${pct} depuis le ${ref.day}).`];
 
   const { marketEffect, gainers, losers } = await getPriceMovers(userId, 7, 20, 1, 'impact');
   if (marketEffect.cards === 0) {
-    parts.push('Aucun prix n\'a bougé sur 7 jours.');
+    parts.push('Aucune variation de prix mesurée sur 7 jours.');
   } else {
     parts.push(`Effet marché sur 7 jours : ${signed(marketEffect.eur)} (${marketEffect.cards} carte${marketEffect.cards > 1 ? 's' : ''}).`);
     if (gainers[0]) parts.push(`Plus forte hausse : ${mover(gainers[0])}.`);
