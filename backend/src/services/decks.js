@@ -380,6 +380,31 @@ export async function printingsOf(userId, name) {
   return rows.map((r) => ({ ...r, eur: r.eur === null ? null : Number(r.eur) }));
 }
 
+/**
+ * Vérif deck chiffrée (plan #66) : chaque carte manquante porte `eur`, le prix de son impression
+ * la moins chère. `summary.missingEur` : total pour compléter ; `missingUnpriced` : manquantes sans
+ * prix connu, absentes du total ; `pricedAt` : le plus ancien des relevés utilisés.
+ */
+export async function checkWithPrices(userId, deckCards) {
+  const result = await checkDeck(userId, deckCards);
+  const lacking = result.cards.filter((c) => c.missing > 0 && !c.basic);
+  const cheapest = await cardsByFront(lacking.map((c) => c.name));
+  let missingEur = 0;
+  let missingUnpriced = 0;
+  let pricedAt = null;
+  for (const c of lacking) {
+    const hit = cheapest.get(frontKey(c.name));
+    c.eur = hit?.eur ?? null;
+    if (c.eur === null) { missingUnpriced += 1; continue; }
+    missingEur += c.eur * c.missing;
+    if (!pricedAt || hit.updated_at < pricedAt) pricedAt = hit.updated_at;
+  }
+  return {
+    ...result,
+    summary: { ...result.summary, missingEur: Number(missingEur.toFixed(2)), missingUnpriced, pricedAt },
+  };
+}
+
 // --- Versions (plan #66) -----------------------------------------------------
 
 const MAX_VERSIONS = 20;

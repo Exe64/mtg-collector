@@ -115,7 +115,7 @@ export async function cardsByFront(names) {
   const { rows } = await query(
     `SELECT DISTINCT ON (lower(split_part(name, ' // ', 1)))
             lower(split_part(name, ' // ', 1)) AS k, scryfall_id, image_uri_small, type_line,
-            COALESCE(prices_eur, prices_eur_foil) AS eur
+            COALESCE(prices_eur, prices_eur_foil) AS eur, updated_at
      FROM cards
      WHERE lower(split_part(name, ' // ', 1)) = ANY($1::text[])
      ORDER BY lower(split_part(name, ' // ', 1)), legal_commander DESC, COALESCE(prices_eur, prices_eur_foil) ASC NULLS LAST`,

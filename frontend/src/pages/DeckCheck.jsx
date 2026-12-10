@@ -1,7 +1,13 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowLeft, Save } from 'lucide-react';
+import {
+  ArrowLeft, Check, Copy, Save, Star,
+} from 'lucide-react';
 import { api } from '../api/client';
+import { eur } from '../components/commanders/parts';
+import { missingText } from '../components/decks/logic';
+
+const day = (iso) => new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
 
 export default function DeckCheck() {
   const [url, setUrl] = useState('');
@@ -12,12 +18,15 @@ export default function DeckCheck() {
   const [onlyMissing, setOnlyMissing] = useState(true);
   const [checked, setChecked] = useState(null); // source de la liste vérifiée
   const [saving, setSaving] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const [msg, setMsg] = useState(null);
   const navigate = useNavigate();
 
   async function check() {
     setError(null);
     setLoading(true);
     setResult(null);
+    setMsg(null);
     try {
       const body = url.trim() ? { url: url.trim() } : { text };
       setResult(await api('/decks/check', { method: 'POST', body }));
@@ -39,6 +48,26 @@ export default function DeckCheck() {
     } catch (e) {
       setError(e.message);
       setSaving(false);
+    }
+  }
+
+  async function copyMissing() {
+    try {
+      await navigator.clipboard.writeText(missingText(result.cards));
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch { /* presse-papiers refusé */ }
+  }
+
+  // Les manquantes de la liste vérifiée rejoignent la wishlist, sans créer de deck.
+  async function toWishlist() {
+    setMsg(null);
+    try {
+      const r = await api('/decks/missing-to-wishlist', { method: 'POST', body: checked });
+      const rest = r.missing - r.added;
+      setMsg(`${r.added} carte(s) ajoutée(s) à la wishlist${rest > 0 ? ` ; ${rest} y étaient déjà ou sont inconnues de la base` : ''}.`);
+    } catch (e) {
+      setMsg(e.message);
     }
   }
 
@@ -110,6 +139,12 @@ export default function DeckCheck() {
               <span>
                 <span className="text-rose-400 font-semibold">{result.summary.missingDistinct} carte(s) manquante(s)</span>
                 {' '}({result.summary.missingTotal} exemplaire(s)) sur {result.summary.distinct} différentes.
+                {' '}Pour compléter : <span className="font-semibold text-emerald-400">{eur(result.summary.missingEur)}</span>
+                <span className="block mt-1 text-xs text-slate-400">
+                  Chaque carte est chiffrée à son impression la moins chère
+                  {result.summary.pricedAt && `, prix relevés au plus tôt le ${day(result.summary.pricedAt)}`}.
+                  {result.summary.missingUnpriced > 0 && ` ${result.summary.missingUnpriced} carte(s) sans prix connu, hors du total.`}
+                </span>
               </span>
             )}
           </div>
@@ -119,10 +154,17 @@ export default function DeckCheck() {
               <input type="checkbox" checked={onlyMissing} onChange={(e) => setOnlyMissing(e.target.checked)} />
               Afficher seulement les manquantes
             </label>
+            <button type="button" onClick={copyMissing} disabled={!result.summary.missingDistinct} className="btn-outline flex items-center gap-1.5 disabled:opacity-50">
+              {copied ? <Check size={14} /> : <Copy size={14} />} {copied ? 'Manquantes copiées' : 'Copier les manquantes'}
+            </button>
+            <button type="button" onClick={toWishlist} disabled={!result.summary.missingDistinct} className="btn-outline flex items-center gap-1.5 disabled:opacity-50">
+              <Star size={14} /> Manquantes en wishlist
+            </button>
             <button type="button" onClick={save} disabled={saving} className="btn-outline flex items-center gap-1.5 disabled:opacity-50">
               <Save size={14} /> {saving ? 'Enregistrement…' : 'Enregistrer comme deck'}
             </button>
           </div>
+          {msg && <p role="status" className="text-xs text-slate-300 mb-2">{msg}</p>}
 
           <div className="overflow-x-auto rounded-lg border border-slate-800">
             <table className="w-full text-sm">
@@ -132,6 +174,7 @@ export default function DeckCheck() {
                   <th className="text-right p-2">Besoin</th>
                   <th className="text-right p-2">Possédé</th>
                   <th className="text-right p-2">Manque</th>
+                  <th className="text-right p-2">Coût</th>
                 </tr>
               </thead>
               <tbody>
@@ -161,11 +204,15 @@ export default function DeckCheck() {
                       <td className={`p-2 text-right font-semibold ${lacking ? 'text-rose-400' : 'text-emerald-400'}`}>
                         {lacking ? c.missing : '✓'}
                       </td>
+                      <td className="p-2 text-right text-slate-300 whitespace-nowrap">
+                        {lacking && c.eur !== null && c.eur !== undefined ? eur(c.eur * c.missing) : lacking ? '—' : ''}
+                        {lacking && c.eur > 0 && c.missing > 1 && <span className="block text-[11px] text-slate-500">{c.missing} × {eur(c.eur)}</span>}
+                      </td>
                     </tr>
                   );
                 })}
                 {!rows.length && (
-                  <tr><td colSpan={4} className="p-4 text-center text-slate-500">
+                  <tr><td colSpan={5} className="p-4 text-center text-slate-500">
                     {onlyMissing ? 'Aucune carte manquante 🎉' : 'Aucune carte.'}
                   </td></tr>
                 )}

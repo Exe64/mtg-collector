@@ -90,6 +90,12 @@ export function savedDeckText(cards) {
   }).filter(Boolean).join('\n\n');
 }
 
+/** Cartes manquantes en liste texte (« 2 Lightning Bolt »), une ligne par nom, hors terrains de base. */
+export function missingText(cards) {
+  const wanted = new Map(cards.filter((c) => c.missing > 0 && !c.basic).map((c) => [c.name, c.missing]));
+  return [...wanted].sort(([a], [b]) => a.localeCompare(b)).map(([name, q]) => `${q} ${name}`).join('\n');
+}
+
 /**
  * Requêtes faisant varier un terrain de base de `delta` exemplaires.
  * @param {object[]} lines lignes du deck portant ce nom dans la zone Principal

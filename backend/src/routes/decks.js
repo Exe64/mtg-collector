@@ -17,7 +17,7 @@ import { namesToWishlist } from '../services/commanders.js';
 import { getPack } from '../services/landPacks.js';
 import {
   listDecks, getDeck, deckDetail, addCardsByName, decksUsing, printingsOf, landPackPreview,
-  saveVersion, listVersions, compareVersion, restoreVersion,
+  saveVersion, listVersions, compareVersion, restoreVersion, checkWithPrices,
 } from '../services/decks.js';
 
 const router = Router();
@@ -35,17 +35,40 @@ async function readList({ url, text }) {
   return null;
 }
 
-// POST /api/decks/check  { url } | { text }  → cartes manquantes vs collection
+// Liste à vérifier, lue du corps { url } | { text } : noms anglais, « peut-être » écarté.
+// → { cards, name } ou { error } (requête refusée)
+async function listToCheck(body) {
+  const list = await readList({ url: String(body?.url || '').trim(), text: String(body?.text || '') });
+  if (!list) return { error: 'Fournis une URL Moxfield ou une liste de cartes.' };
+  const deckCards = list.cards.filter((c) => c.zone !== 'maybe');
+  if (!deckCards.length) return { error: 'Aucune carte reconnue dans la liste.' };
+  const fr = await frenchToEnglish(deckCards.map((c) => c.name)); // liste collée en français
+  return { name: list.name, cards: deckCards.map((c) => ({ ...c, name: fr.get(frontKey(c.name)) || c.name })) };
+}
+
+// POST /api/decks/check  { url } | { text }  → cartes manquantes vs collection, chiffrées
 // (le « peut-être » n'entre pas dans la vérification)
 router.post('/check', searchLimiter, async (req, res, next) => {
   try {
-    const list = await readList({ url: String(req.body?.url || '').trim(), text: String(req.body?.text || '') });
-    if (!list) return res.status(400).json({ error: 'Fournis une URL Moxfield ou une liste de cartes.' });
-    const deckCards = list.cards.filter((c) => c.zone !== 'maybe');
-    if (!deckCards.length) return res.status(400).json({ error: 'Aucune carte reconnue dans la liste.' });
-    const fr = await frenchToEnglish(deckCards.map((c) => c.name)); // liste collée en français
-    const english = deckCards.map((c) => ({ ...c, name: fr.get(frontKey(c.name)) || c.name }));
-    return res.json(await checkDeck(req.user.id, english));
+    const { cards, error } = await listToCheck(req.body);
+    return error ? res.status(400).json({ error }) : res.json(await checkWithPrices(req.user.id, cards));
+  } catch (err) {
+    return next(err);
+  }
+});
+
+// POST /api/decks/missing-to-wishlist  { url } | { text }  → manquantes de la liste vérifiée, sans enregistrer de deck
+router.post('/missing-to-wishlist', searchLimiter, async (req, res, next) => {
+  try {
+    const { cards, name, error } = await listToCheck(req.body);
+    if (error) return res.status(400).json({ error });
+    const wanted = (await checkDeck(req.user.id, cards)).cards.filter((c) => c.missing > 0 && !c.basic);
+    const added = await namesToWishlist(
+      req.user.id,
+      wanted.map((c) => ({ name: c.name, quantity: c.missing })),
+      name ? `Deck ${name}`.slice(0, 200) : 'Vérif deck',
+    );
+    return res.json({ added, missing: wanted.length });
   } catch (err) {
     return next(err);
   }

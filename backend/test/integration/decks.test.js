@@ -163,6 +163,50 @@ test('intégration decks : noms français des listes collées', { skip: RUN ? fa
     assert.equal(n, 0);
   });
 
+  await t.test('Vérif deck : coût des manquantes à l\'impression la moins chère, wishlist sans deck', async () => {
+    // Deux impressions de Fire // Ice : la moins chère chiffre le manque. « Inconnue » n'est pas en base.
+    await pool.query(
+      `INSERT INTO cards (scryfall_id, name, type_line, prices_eur, updated_at) VALUES
+         ($1, 'Fire // Ice', 'Instant // Instant', 0.5, '2026-11-01T00:00:00Z'),
+         ($2, 'Mountain', 'Basic Land — Mountain', 0.1, now())`,
+      [id(6), id(7)],
+    );
+    await pool.query(`UPDATE cards SET prices_eur = 3 WHERE scryfall_id = $1`, [id(4)]);
+    await pool.query(`UPDATE cards SET updated_at = '2026-12-01T00:00:00Z' WHERE name = 'Meteor'`);
+    const text = '3 Foudre\n2 Fire // Ice\n1 Meteor\n1 Inconnue\n4 Mountain\nMaybeboard\n1 Comet';
+
+    const res = await api('post', '/api/decks/check').send({ text });
+    assert.equal(res.status, 200);
+    const by = Object.fromEntries(res.body.cards.map((c) => [c.name, c]));
+    // Lightning Bolt : 1 possédé sur 3, 2 € pièce ; Mountain : terrain de base, ni manquant ni chiffré.
+    assert.deepEqual([by['Lightning Bolt'].missing, by['Lightning Bolt'].eur], [2, 2]);
+    assert.deepEqual([by['Fire // Ice'].missing, by['Fire // Ice'].eur], [2, 0.5]);
+    assert.deepEqual([by.Meteor.eur, by.Inconnue.eur, by.Mountain.eur], [10, null, undefined]);
+    const { summary } = res.body;
+    assert.deepEqual([summary.missingDistinct, summary.missingTotal, summary.missingEur, summary.missingUnpriced], [4, 6, 15, 1]);
+    assert.equal(new Date(summary.pricedAt).toISOString(), '2026-11-01T00:00:00.000Z'); // le plus ancien des relevés utilisés
+
+    // Rien à compléter : total nul, pas de date.
+    const full = (await api('post', '/api/decks/check').send({ text: '1 Foudre' })).body.summary;
+    assert.deepEqual([full.missingDistinct, full.missingEur, full.pricedAt], [0, 0, null]);
+
+    // Wishlist sans deck : quantités manquantes, carte inconnue laissée de côté, second envoi sans doublon.
+    const decksBefore = (await api('get', '/api/decks')).body.decks.length;
+    const sent = await api('post', '/api/decks/missing-to-wishlist').send({ text });
+    assert.equal(sent.status, 200);
+    assert.deepEqual(sent.body, { added: 3, missing: 4 });
+    const { rows } = await pool.query(
+      `SELECT c.name, w.quantity, w.note FROM wishlist w JOIN cards c ON c.id = w.card_id
+       JOIN users u ON u.id = w.user_id WHERE u.email = 'decks@test.io' ORDER BY c.name`,
+    );
+    assert.deepEqual(rows.map((r) => [r.name, r.quantity, r.note]),
+      [['Fire // Ice', 2, 'Vérif deck'], ['Lightning Bolt', 2, 'Vérif deck'], ['Meteor', 1, 'Vérif deck']]);
+    assert.deepEqual((await api('post', '/api/decks/missing-to-wishlist').send({ text })).body, { added: 0, missing: 4 });
+    assert.equal((await api('get', '/api/decks')).body.decks.length, decksBefore);
+    assert.equal((await api('post', '/api/decks/missing-to-wishlist').send({})).status, 400);
+    assert.equal((await api('post', '/api/decks/missing-to-wishlist').send({ text: 'Maybeboard\n1 Comet' })).status, 400);
+  });
+
   await t.test('pack de lands : nom français reconnu', async () => {
     const res = await api('post', '/api/land-packs')
       .send({ name: 'Izzet', cards: [{ name: 'Cheminées à vapeur', quantity: 1 }] });

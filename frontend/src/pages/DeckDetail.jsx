@@ -9,7 +9,7 @@ import { api } from '../api/client';
 import { artCrop } from '../constants';
 import { ColorPips, CoverageBar, eur } from '../components/commanders/parts';
 import {
-  COMMANDER_FORMATS, ZONES, formatLabel, groupByType, savedDeckText,
+  COMMANDER_FORMATS, ZONES, formatLabel, groupByType, missingText, savedDeckText,
 } from '../components/decks/logic';
 import { h2, panel } from '../components/decks/ui';
 import AddCard from '../components/decks/AddCard';
@@ -34,7 +34,7 @@ export default function DeckDetail() {
   const [landPack, setLandPack] = useState(false);
   const [hand, setHand] = useState(false);
   const [versions, setVersions] = useState(false);
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState(null); // 'list' | 'missing' : ce qui vient d'être copié
   const [msg, setMsg] = useState(null);
   const unknown = location.state?.unknown || [];
 
@@ -60,11 +60,11 @@ export default function DeckDetail() {
   const commanderColors = commanders.length ? 'WUBRG'.split('').filter((c) => identity.includes(c)).join('') : null;
   const target = COMMANDER_FORMATS.has(deck.format) ? ' / 100' : '';
 
-  async function copy() {
+  async function copy(what) {
     try {
-      await navigator.clipboard.writeText(savedDeckText(cards));
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
+      await navigator.clipboard.writeText(what === 'missing' ? missingText(cards) : savedDeckText(cards));
+      setCopied(what);
+      setTimeout(() => setCopied(null), 2000);
     } catch { /* presse-papiers refusé */ }
   }
 
@@ -178,8 +178,11 @@ export default function DeckDetail() {
           <button type="button" onClick={() => setHand(true)} disabled={!cards.some((c) => c.zone === 'main')} className="btn-outline flex items-center gap-1.5 disabled:opacity-50">
             <Hand size={14} /> Main de départ
           </button>
-          <button type="button" onClick={copy} disabled={!cards.length} className="btn-outline flex items-center gap-1.5 disabled:opacity-50">
-            {copied ? <Check size={14} /> : <Copy size={14} />} {copied ? 'Liste copiée' : 'Copier la liste'}
+          <button type="button" onClick={() => copy('list')} disabled={!cards.length} className="btn-outline flex items-center gap-1.5 disabled:opacity-50">
+            {copied === 'list' ? <Check size={14} /> : <Copy size={14} />} {copied === 'list' ? 'Liste copiée' : 'Copier la liste'}
+          </button>
+          <button type="button" onClick={() => copy('missing')} disabled={!summary.missingDistinct} className="btn-outline flex items-center gap-1.5 disabled:opacity-50">
+            {copied === 'missing' ? <Check size={14} /> : <Copy size={14} />} {copied === 'missing' ? 'Manquantes copiées' : 'Copier les manquantes'}
           </button>
           <button type="button" onClick={toWishlist} disabled={!summary.missingDistinct} className="flex items-center gap-1.5 rounded-md bg-indigo-600 hover:bg-indigo-500 text-slate-900 disabled:opacity-50 px-4 py-2 text-sm">
             <Star size={14} /> Manquantes en wishlist

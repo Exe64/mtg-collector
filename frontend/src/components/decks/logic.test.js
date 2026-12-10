@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
-  basicLandOps, deckStats, savedDeckText, groupByType, formatLabel, groupByFormat, shuffledLibrary,
+  basicLandOps, deckStats, savedDeckText, groupByType, formatLabel, groupByFormat, missingText, shuffledLibrary,
 } from './logic.js';
 
 const card = (name, o = {}) => ({ name, zone: 'main', qty: 1, cmc: 2, colors: ['R'], type_line: 'Instant', ...o });
@@ -32,6 +32,16 @@ test('savedDeckText : édition, numéro et finition', () => {
     card('Sol Ring', { set_code: 'cmr', collector_number: '472', finish: 'nonfoil' }),
   ]);
   assert.equal(text, 'Deck\n1 Lightning Bolt (PF19) 1 *F*\n1 Sol Ring (CMR) 472');
+});
+
+test('missingText : une ligne par nom manquant, terrains de base et cartes possédées écartés', () => {
+  assert.equal(missingText([
+    card('Sol Ring', { missing: 1 }),
+    card('Lightning Bolt', { missing: 3 }), card('Lightning Bolt', { missing: 3, set_code: 'm11' }), // deux impressions, même manque par nom
+    card('Mountain', { missing: 5, basic: true }),
+    card('Owned', { missing: 0 }),
+  ]), '3 Lightning Bolt\n1 Sol Ring');
+  assert.equal(missingText([]), '');
 });
 
 test('groupByType et formatLabel', () => {
