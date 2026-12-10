@@ -166,7 +166,10 @@ jobs:
           ./deploy/verify-backup.sh
           grep -q '"ok":true' "$RUNNER_TEMP/backups/restore-test.json"
       - name: Commande de secours dans l'image de production
-        run: docker compose exec -T backend npm run --silent user:reset-password -- ci@check.test | grep -q 'Mot de passe provisoire'
+        # Sans tube : le code de sortie de la commande compte, pas seulement le texte affiché.
+        run: |
+          out="$(docker compose exec -T backend npm run --silent user:reset-password -- ci@check.test)"
+          grep -q 'Mot de passe provisoire' <<< "$out"
       - name: Journaux en cas d'échec
         if: failure()
         run: docker compose logs --tail 200

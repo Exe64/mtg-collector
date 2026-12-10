@@ -180,7 +180,7 @@ export default function Accounts() {
                     <>
                       {fmtDate(status.restoreTest.at)} ·{' '}
                       <span className={status.restoreTest.ok ? 'text-emerald-400' : 'text-rose-400'}>
-                        {status.restoreTest.ok ? 'réussi' : `échec : ${status.restoreTest.message}`}
+                        {status.restoreTest.ok ? 'réussi' : 'échec'} : {status.restoreTest.message}
                       </span>
                       {status.restoreTest.stale && <span className="text-rose-400"> · plus de 8 jours : le test ne tourne plus</span>}
                     </>

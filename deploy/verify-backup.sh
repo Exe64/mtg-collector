@@ -7,6 +7,8 @@
 #
 # Usage : ./deploy/verify-backup.sh  [chemin/vers/un_dump.sql.gz(.gpg)]
 #   (sans argument → prend le dump le plus récent de MTG_BACKUP_DIR)
+#   Avec un dump en argument, le résultat n'est pas enregistré : l'Administration garde celui du
+#   dernier test planifié. Pour un dump ancien, relever MTG_VERIFY_TOLERANCE (100 : pas de comparaison).
 #   À planifier chaque semaine (crontab de l'hôte), ex. le dimanche à 3h :
 #   0 3 * * 0 /opt/mtg-collector/deploy/verify-backup.sh >> /var/log/mtg-backup.log 2>&1
 #
@@ -41,6 +43,7 @@ TOLERANCE="${MTG_VERIFY_TOLERANCE:-20}"
 TABLES=(users collection_entries collection_snapshots wishlist decks)
 
 NAME="mtg-verify-$$"
+EXPLICIT="${1:-}"
 ERR="$(mktemp)"
 file=""
 OK=0
@@ -52,6 +55,7 @@ plain() { sed 's/["\\]//g' | tr '\n' ' ' | sed 's/ *$//'; }
 
 # Écrit le résultat pour l'Administration, que le test réussisse ou non.
 write_result() {
+  [ -z "$EXPLICIT" ] || return 0   # contrôle manuel d'un dump choisi : ce n'est pas le test du dernier dump
   [ -d "$BACKUP_DIR" ] || return 0
   local ok=false dump
   [ "$OK" = 1 ] && ok=true
@@ -63,7 +67,8 @@ write_result() {
   chmod 644 "$BACKUP_DIR/restore-test.json.tmp" && mv "$BACKUP_DIR/restore-test.json.tmp" "$BACKUP_DIR/restore-test.json"
 }
 finish() {
-  docker rm -f "$NAME" >/dev/null 2>&1 || true
+  # -v : l'image déclare un volume de données ; sans lui, chaque test laisse une copie restaurée de la base
+  docker rm -fv "$NAME" >/dev/null 2>&1 || true
   rm -f "$ERR"
   write_result || echo "[verify] résultat non écrit dans $BACKUP_DIR" >&2
   if [ "$OK" = 1 ]; then echo "[verify] ✅ $MESSAGE"; else echo "[verify] ❌ $MESSAGE" >&2; fi
@@ -74,7 +79,7 @@ fail() { MESSAGE="$1"; exit 1; }
 command -v docker >/dev/null || fail "docker requis"
 
 # Dump à vérifier : argument explicite, sinon le plus récent
-file="${1:-$(find "$BACKUP_DIR" -maxdepth 1 -name 'magic_collection_*.sql.gz*' -printf '%T@ %p\n' 2>/dev/null | sort -rn | head -n1 | cut -d' ' -f2- || true)}"
+file="${EXPLICIT:-$(find "$BACKUP_DIR" -maxdepth 1 -name 'magic_collection_*.sql.gz*' -printf '%T@ %p\n' 2>/dev/null | sort -rn | head -n1 | cut -d' ' -f2- || true)}"
 [ -n "$file" ] && [ -s "$file" ] || fail "aucune sauvegarde trouvée dans $BACKUP_DIR"
 echo "[verify] dump : $file"
 
@@ -127,8 +132,10 @@ for t in "${TABLES[@]}"; do
   if [ -n "$PROD" ]; then prod="$(count "$PROD" "$DB_USER" magic_collection "$t" || true)"; fi
   if [[ "$prod" =~ ^[0-9]+$ ]]; then
     compared=1
-    # Plancher arrondi au supérieur : une table non vide en production ne peut pas être vide ici.
-    floor=$(( (prod * (100 - TOLERANCE) + 99) / 100 ))
+    # Plancher arrondi à l'inférieur (une ligne ajoutée depuis la nuit à une petite table n'est pas
+    # un échec), mais jamais 0 : une table non vide en production ne peut pas être vide ici.
+    floor=$(( prod * (100 - TOLERANCE) / 100 ))
+    if [ "$prod" -gt 0 ] && [ "$floor" -lt 1 ] && [ "$TOLERANCE" -lt 100 ]; then floor=1; fi
     if [ "$restored" -lt "$floor" ]; then problems+=("$t : $restored ligne(s) restaurée(s) pour $prod en production"); fi
   else
     prod="null"

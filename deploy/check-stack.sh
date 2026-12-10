@@ -71,18 +71,22 @@ echo "Session"
 if [ -z "$EMAIL" ] || [ -z "$PASSWORD" ]; then
   echo "  ⏭  MTG_CHECK_EMAIL / MTG_CHECK_PASSWORD absents : connexion et envoi de fichier non vérifiés"
 else
-  creds="$(printf '{"email":"%s","password":"%s"}' "$EMAIL" "$PASSWORD")"
+  # Identifiants et jeton passent par des fichiers de $WORK (mode 700), jamais par la ligne de
+  # commande de curl, lisible des autres utilisateurs de la machine.
+  esc() { printf '%s' "$1" | sed 's/[\\"]/\\&/g'; }
+  printf '{"email":"%s","password":"%s"}' "$(esc "$EMAIL")" "$(esc "$PASSWORD")" > "$WORK/creds"
   if [ "${MTG_CHECK_REGISTER:-}" = 1 ]; then
     get "$BASE/api/auth/setup-status" >/dev/null
     if grep -q '"needsSetup":true' "$WORK/body"; then
-      code="$(get -X POST -H 'Content-Type: application/json' -d "$creds" "$BASE/api/auth/register")"
+      code="$(get -X POST -H 'Content-Type: application/json' --data-binary @"$WORK/creds" "$BASE/api/auth/register")"
       check "premier compte créé (reçu $code)" '[ "$code" = 201 ]'
     fi
   fi
-  code="$(get -X POST -H 'Content-Type: application/json' -d "$creds" -c "$WORK/cookies" "$BASE/api/auth/login")"
+  code="$(get -X POST -H 'Content-Type: application/json' --data-binary @"$WORK/creds" -c "$WORK/cookies" "$BASE/api/auth/login")"
   check "connexion (reçu $code)" '[ "$code" = 200 ]'
   token="$(json accessToken)"
   check "jeton d'accès reçu" '[ -n "$token" ]'
+  printf 'Authorization: Bearer %s\n' "$token" > "$WORK/auth"
   cookie="$(header set-cookie)"
   check "cookie de session HttpOnly, SameSite=Strict, limité à /api/auth" \
     'grep -q "httponly" <<< "$cookie" && grep -q "samesite=strict" <<< "$cookie" && grep -q "path=/api/auth" <<< "$cookie"'
@@ -95,9 +99,9 @@ else
   mkcsv() { { printf 'Count,Name,Edition,Padding\n1,Check Stack,chk,'; head -c "$2" /dev/zero | tr '\0' x; printf '\n'; } > "$1"; }
   mkcsv "$WORK/2mo.csv" $((2 * 1024 * 1024))
   mkcsv "$WORK/6mo.csv" $((6 * 1024 * 1024))
-  code="$(get -X POST -H "Authorization: Bearer $token" -F "file=@$WORK/2mo.csv;type=text/csv" --form-string dryRun=1 "$BASE/api/import/csv")"
+  code="$(get -X POST -H @"$WORK/auth" -F "file=@$WORK/2mo.csv;type=text/csv" --form-string dryRun=1 "$BASE/api/import/csv")"
   check "aperçu d'un CSV de 2 Mo accepté (reçu $code)" '[ "$code" = 200 ] && grep -q "\"dryRun\":true" "$WORK/body"'
-  code="$(get -X POST -H "Authorization: Bearer $token" -F "file=@$WORK/6mo.csv;type=text/csv" --form-string dryRun=1 "$BASE/api/import/csv")"
+  code="$(get -X POST -H @"$WORK/auth" -F "file=@$WORK/6mo.csv;type=text/csv" --form-string dryRun=1 "$BASE/api/import/csv")"
   check "CSV de 6 Mo refusé (reçu $code)" '[ "$code" = 413 ]'
 fi
 
