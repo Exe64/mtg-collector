@@ -127,6 +127,30 @@ router.post('/:id/missing-to-wishlist', loadDeck, async (req, res, next) => {
   }
 });
 
+// POST /api/decks/:id/duplicate  → copie indépendante (cartes, format, notes, image de fond)
+router.post('/:id/duplicate', loadDeck, async (req, res, next) => {
+  try {
+    const id = await withTransaction(async (db) => {
+      const { rows: [copy] } = await db.query(
+        `INSERT INTO decks (user_id, name, format, notes, cover_card_id)
+         SELECT user_id, left(name, 192) || ' (copie)', format, notes, cover_card_id FROM decks WHERE id = $1
+         RETURNING id`,
+        [req.deck.id],
+      );
+      if (!copy) return null; // deck supprimé entre-temps
+      await db.query(
+        `INSERT INTO deck_cards (deck_id, card_id, zone, quantity, finish)
+         SELECT $2, card_id, zone, quantity, finish FROM deck_cards WHERE deck_id = $1`,
+        [req.deck.id, copy.id],
+      );
+      return copy.id;
+    });
+    return id ? res.status(201).json({ id }) : res.status(404).json({ error: 'Deck introuvable' });
+  } catch (err) {
+    return next(err);
+  }
+});
+
 // PATCH /api/decks/:id  { name?, format?, notes?, cover_scryfall_id? }
 router.patch('/:id', loadDeck, validateBody(deckPatchSchema), async (req, res, next) => {
   try {

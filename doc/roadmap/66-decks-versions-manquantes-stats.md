@@ -53,7 +53,7 @@ Un deck n'a aucune mémoire : pas de duplication, pas de version, suppression d�
 
 ## Étapes
 
-- [ ] Étape 1 — Bouton « Dupliquer » un deck (XS · standard → Sonnet)
+- [x] Étape 1 — Bouton « Dupliquer » un deck (XS · standard → Sonnet)
 - [ ] Étape 2 — Versions : enregistrer avec un libellé, lister, comparer à l'état actuel (cartes ajoutées, retirées, écart de coût), restaurer ; 20 versions gardées par deck (M · standard → Sonnet)
 - [ ] Étape 3 — Vérif deck : prix par carte et total pour compléter, « Copier les manquantes », « Manquantes en wishlist » sans enregistrer le deck ; « Copier les manquantes » aussi sur la fiche deck (S · standard → Sonnet)
 - [ ] Étape 4 — Statistiques : coût de mana moyen, terrains face à la cible du format, symboles demandés face aux sources par couleur, Game Changers en Commander (S · standard → Sonnet)

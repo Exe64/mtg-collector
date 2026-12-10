@@ -60,6 +60,47 @@ test('intégration decks : noms français des listes collées', { skip: RUN ? fa
     assert.deepEqual([card.name, card.needed, card.owned, card.missing], ['Lightning Bolt', 2, 1, 1]);
   });
 
+  // --- Plan #66 -------------------------------------------------------------
+  const lines = async (deckId) => (await pool.query(
+    `SELECT c.name, d.zone, d.quantity, d.finish FROM deck_cards d JOIN cards c ON c.id = d.card_id
+     WHERE d.deck_id = $1 ORDER BY c.name, d.zone`,
+    [deckId],
+  )).rows.map((r) => `${r.quantity} ${r.name} ${r.zone} ${r.finish}`);
+
+  await t.test('duplication : copie indépendante, cartes, format, notes et image de fond repris', async () => {
+    const made = await api('post', '/api/decks')
+      .send({ name: 'Original', format: 'modern', notes: 'à tester', text: '2 Foudre *F*\nSideboard\n1 Comet' });
+    assert.equal(made.status, 201);
+    assert.equal((await api('patch', `/api/decks/${made.body.id}`).send({ cover_scryfall_id: id(1) })).status, 200);
+
+    const copy = await api('post', `/api/decks/${made.body.id}/duplicate`);
+    assert.equal(copy.status, 201);
+    assert.notEqual(copy.body.id, made.body.id);
+    const { body } = await api('get', `/api/decks/${copy.body.id}`);
+    assert.deepEqual([body.deck.name, body.deck.format, body.deck.notes, body.deck.cover_scryfall_id],
+      ['Original (copie)', 'modern', 'à tester', id(1)]);
+    assert.deepEqual(await lines(copy.body.id), ['1 Comet side nonfoil', '2 Lightning Bolt main foil']);
+
+    // Modifier la copie ne touche pas l'original.
+    assert.equal((await api('post', `/api/decks/${copy.body.id}/cards`).send({ name: 'Meteor' })).status, 201);
+    assert.deepEqual(await lines(made.body.id), ['1 Comet side nonfoil', '2 Lightning Bolt main foil']);
+
+    // Deck d'un autre compte, deck inconnu : 404 ; nom de 200 caractères : la copie tient dans la colonne.
+    const account = { email: 'autre@test.io', password: 'Password1' };
+    assert.equal((await api('post', '/api/auth/users').send({ ...account, display_name: 'Autre' })).status, 201);
+    const other = await request(app).post('/api/auth/login').send(account);
+    assert.equal(other.status, 200);
+    const stranger = await request(app).post(`/api/decks/${made.body.id}/duplicate`)
+      .set({ Authorization: `Bearer ${other.body.accessToken}` });
+    assert.equal(stranger.status, 404);
+    assert.equal((await api('post', '/api/decks/999999/duplicate')).status, 404);
+    const long = await api('post', '/api/decks').send({ name: 'x'.repeat(200), format: 'casual' });
+    const longCopy = await api('post', `/api/decks/${long.body.id}/duplicate`);
+    assert.equal(longCopy.status, 201);
+    const { rows: [{ name }] } = await pool.query('SELECT name FROM decks WHERE id = $1', [longCopy.body.id]);
+    assert.equal(name, `${'x'.repeat(192)} (copie)`);
+  });
+
   await t.test('pack de lands : nom français reconnu', async () => {
     const res = await api('post', '/api/land-packs')
       .send({ name: 'Izzet', cards: [{ name: 'Cheminées à vapeur', quantity: 1 }] });
