@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
-  basicLandOps, deckStats, savedDeckText, groupByType, formatLabel, groupByFormat, missingText, shuffledLibrary,
+  basicLandOps, deckStats, savedDeckText, groupByType, formatLabel, groupByFormat, missingText, mulliganBottom, shuffledLibrary,
 } from './logic.js';
 
 const card = (name, o = {}) => ({ name, zone: 'main', qty: 1, cmc: 2, colors: ['R'], type_line: 'Instant', ...o });
@@ -50,6 +50,12 @@ test('deckStats : coût moyen, terrains face au repère, symboles face aux sourc
   assert.deepEqual([other.landTarget, other.gameChangers], [24, null]);
   const empty = deckStats([], 'commander');
   assert.deepEqual([empty.avgCmc, empty.lands, empty.mana, empty.gameChangers], [null, 0, [], []]);
+});
+
+test('mulliganBottom : une carte de moins par mulligan, le premier gratuit à plusieurs', () => {
+  assert.deepEqual([0, 1, 2, 3].map((n) => mulliganBottom(n, 'modern')), [0, 1, 2, 3]);
+  assert.deepEqual([0, 1, 2, 3].map((n) => mulliganBottom(n, 'commander')), [0, 0, 1, 2]);
+  assert.deepEqual([mulliganBottom(1, 'brawl'), mulliganBottom(1, 'duel'), mulliganBottom(1, 'casual')], [0, 1, 1]);
 });
 
 test('savedDeckText : sections dans l\'ordre, zones vides omises', () => {

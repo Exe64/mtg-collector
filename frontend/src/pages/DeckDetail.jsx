@@ -218,7 +218,7 @@ export default function DeckDetail() {
       {editing && <EditLine deckId={id} line={editing} isCover={deck.cover_scryfall_id === editing.scryfall_id} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); load(); }} />}
       {landPack && <LandPack deckId={id} identity={commanderColors} onClose={() => setLandPack(false)} onAdded={() => { setLandPack(false); load(); }} />}
       {versions && <Versions deckId={id} onClose={() => setVersions(false)} onRestored={() => { setVersions(false); load(); }} />}
-      {hand && <SampleHand cards={cards} onClose={() => setHand(false)} />}
+      {hand && <SampleHand cards={cards} format={deck.format} onClose={() => setHand(false)} />}
       {editDeck && <EditDeck deck={deck} onClose={() => setEditDeck(false)} onSaved={() => { setEditDeck(false); load(); }} />}
     </div>
   );

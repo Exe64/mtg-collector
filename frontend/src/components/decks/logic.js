@@ -114,6 +114,12 @@ export function shuffledLibrary(cards, random = Math.random) {
   return library;
 }
 
+// Premier mulligan gratuit : parties à plusieurs et Brawl (règle 103.5c) ; Duel Commander se joue à deux.
+const FREE_MULLIGAN = new Set(['commander', 'predh', 'paupercommander', 'oathbreaker', 'brawl', 'standardbrawl']);
+
+/** Mulligan de Londres : cartes à remettre sous la bibliothèque après `mulligans` mulligans (main de 7 repiochée). */
+export const mulliganBottom = (mulligans, format) => Math.max(0, mulligans - (FREE_MULLIGAN.has(format) ? 1 : 0));
+
 const FINISH_TAGS = { foil: '*F*', etched: '*E*' };
 
 /** Liste texte par sections (Moxfield / MTGO), relisible par l'import (édition, numéro et finition compris). */
