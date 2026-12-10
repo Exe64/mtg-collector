@@ -17,7 +17,8 @@ ko()  { echo "  ❌ $1"; FAILS=$((FAILS + 1)); }
 check() { if eval "$2"; then ok "$1"; else ko "$1"; fi; }
 
 # --- Fake docker compose: logs calls; `up` fails when the checked-out version is in
-# FAKE_BROKEN; backend health reports the checked-out version; psql input is captured.
+# FAKE_BROKEN; health asked through the frontend (nginx) reports the checked-out version,
+# nothing when that version is in FAKE_PROXY_BROKEN; psql input is captured.
 cat > "$WORK/fake-compose" <<'FAKE'
 #!/usr/bin/env bash
 # `ps` (stack detection, before COMPOSE_FILE is known) is not logged.
@@ -30,7 +31,9 @@ case "$1" in
         [ "${FAKE_SLOW_UP:-}" = "$(ver)" ] && sleep 30
         exit 0 ;;
   exec)
-    if [ "$3" = backend ]; then printf '{"status":"ok","version":"%s"}\n' "$(ver)"
+    if [ "$3" = frontend ]; then
+      [[ " ${FAKE_PROXY_BROKEN:-} " == *" $(ver) "* ]] && exit 1
+      printf '{"status":"ok","version":"%s"}\n' "$(ver)"
     elif [[ " $* " == *" -c "* ]]; then :   # psql -c: no stdin, like the real one
     else cat >> "$FAKE_DIR/psql-input"; fi ;;
 esac
@@ -231,6 +234,13 @@ setup v1.0.0; FAKE_BROKEN=1.2.0 FAKE_UP_ERR="$ERR" run
 check "rolled_back avec la cause" '[ "$(st state)" = rolled_back ] && grep -q "port is already allocated" "$WORK/app/updates/status.json"'
 setup v1.0.0; FAKE_BROKEN="1.2.0 1.0.0" FAKE_UP_ERR="$ERR" run
 check "failed : cause du rollback citée" '[ "$(st state)" = failed ] && grep -q "échec du rollback (Error response" "$WORK/app/updates/status.json"'
+
+echo "T5.23 la version démarre mais nginx ne joint plus l'API → rollback"
+setup v1.0.0; FAKE_PROXY_BROKEN=1.2.0 run
+check "state=rolled_back" '[ "$(st state)" = rolled_back ]'
+check "message à travers nginx" 'grep -q "à travers nginx" "$WORK/app/updates/status.json"'
+check "version demandée au frontend, pas au backend" 'calls | grep -q "exec -T frontend wget" && ! calls | grep -q "exec -T backend wget"'
+check "code revenu en 1.0.0" '[ "$(ver)" = 1.0.0 ]'
 
 echo "T5.14 agent lancé en root sur un dépôt d'un autre utilisateur, sans SUDO_UID (cas systemd réel)"
 if [ "$(id -u)" != 0 ] && sudo -n true 2>/dev/null; then

@@ -134,6 +134,43 @@ jobs:
         run: npm test
         working-directory: e2e
 
+  # Pile complète : les deux images construites, démarrées par docker compose comme en production,
+  # puis vérifiées à travers nginx (frontend/nginx.conf n'est chargé par aucun autre job).
+  stack:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Environnement de la pile
+        run: |
+          cat > .env <<'EOF'
+          DB_USER=magic_user
+          DB_PASSWORD=ci-password
+          JWT_SECRET=ci-secret-ci-secret-ci-secret-ci-secret
+          JWT_REFRESH_SECRET=ci-refresh-ci-refresh-ci-refresh-ci-refresh
+          COOKIE_SECURE=false
+          TRUST_PROXY=1
+          EOF
+          mkdir -p "$RUNNER_TEMP/backups"
+          echo "MTG_BACKUP_DIR=$RUNNER_TEMP/backups" >> .env
+      - name: Construction des images et démarrage
+        run: docker compose up -d --build --wait --wait-timeout 300
+      - name: Vérifications à travers nginx (API, en-têtes, session, CSV de 2 Mo)
+        env:
+          MTG_CHECK_EMAIL: ci@check.test
+          MTG_CHECK_PASSWORD: CheckStack1
+          MTG_CHECK_REGISTER: '1'
+        run: ./deploy/check-stack.sh http://localhost
+      - name: Sauvegarde, puis test de restauration
+        run: |
+          ./deploy/backup-db.sh
+          ./deploy/verify-backup.sh
+          grep -q '"ok":true' "$RUNNER_TEMP/backups/restore-test.json"
+      - name: Commande de secours dans l'image de production
+        run: docker compose exec -T backend npm run --silent user:reset-password -- ci@check.test | grep -q 'Mot de passe provisoire'
+      - name: Journaux en cas d'échec
+        if: failure()
+        run: docker compose logs --tail 200
+
   # Scripts hôte (deploy/) : lint shell de tous les scripts + dry-run de l'agent de mise à jour avec faux docker compose
   updater:
     runs-on: ubuntu-latest

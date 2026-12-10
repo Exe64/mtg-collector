@@ -58,7 +58,9 @@ write_result() {
   dump="$(basename "${file:-}" | plain)"
   printf '{"at":"%s","ok":%s,"dump":"%s","message":"%s","tables":{%s}}\n' \
     "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$ok" "$dump" "$(printf '%s' "$MESSAGE" | plain)" "$TABLES_JSON" \
-    > "$BACKUP_DIR/restore-test.json.tmp" && mv "$BACKUP_DIR/restore-test.json.tmp" "$BACKUP_DIR/restore-test.json"
+    > "$BACKUP_DIR/restore-test.json.tmp" || return 1
+  # Lisible par le backend (autre utilisateur, dossier monté en lecture seule) : que des compteurs, aucun secret.
+  chmod 644 "$BACKUP_DIR/restore-test.json.tmp" && mv "$BACKUP_DIR/restore-test.json.tmp" "$BACKUP_DIR/restore-test.json"
 }
 finish() {
   docker rm -f "$NAME" >/dev/null 2>&1 || true

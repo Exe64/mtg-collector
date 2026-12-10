@@ -128,9 +128,18 @@ running_compose_files() {
   # shellcheck disable=SC2086  # one argument per container id
   "${DOCKER[@]}" inspect --format '{{index .Config.Labels "com.docker.compose.project.config_files"}}' $ids | sort -u
 }
+# Asked through nginx (frontend container), the path every browser takes: a release whose
+# proxy no longer reaches the backend must not pass. A few tries, nginx may still be
+# starting when compose reports the stack healthy. 127.0.0.1: nginx listens on IPv4 only.
 health_version() {
-  "${COMPOSE[@]}" exec -T backend wget -qO- http://localhost:3001/api/health \
-    | sed -n 's/.*"version":"\([^"]*\)".*/\1/p'
+  local v=""
+  for _ in 1 2 3 4 5; do
+    v="$("${COMPOSE[@]}" exec -T frontend wget -qO- http://127.0.0.1/api/health 2>/dev/null \
+      | sed -n 's/.*"version":"\([^"]*\)".*/\1/p' || true)"
+    [ -z "$v" ] || break
+    sleep 2
+  done
+  printf '%s' "$v"
 }
 decrypt() {
   if [[ "$1" == *.gpg ]]; then
@@ -243,7 +252,7 @@ step build "Construction et démarrage de $TARGET"
 up_or_fail
 
 step verify "Vérification de la version"
-[ "$(health_version)" = "$TO" ] || fail "le backend ne répond pas en version $TO"
+[ "$(health_version)" = "$TO" ] || fail "l'application ne répond pas en version $TO à travers nginx"
 
 trap - ERR
 set_status succeeded "done" "Mise à jour $FROM → $TO réussie (sauvegarde : $BACKUP_FILE)"

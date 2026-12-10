@@ -62,6 +62,23 @@ for that account and closes all its sessions. Sign in with the temporary
 password, then change it on the Security page and turn two-factor
 authentication back on.
 
+## Checking a running instance
+
+[`deploy/check-stack.sh`](../deploy/check-stack.sh) checks an instance the way
+a browser reaches it, so through nginx and any proxy in front of it: API
+health, security and cache headers, and, when an account is given, sign-in,
+the session cookie and the upload of a 2 MB CSV as a preview (nothing is
+imported).
+
+```bash
+# After a deployment, through the public address (Traefik included)
+MTG_CHECK_EMAIL=you@example.com MTG_CHECK_PASSWORD='...' \
+  ./deploy/check-stack.sh https://mtg.example.com
+```
+
+The account must not use two-factor authentication. CI runs the same script
+against the two images it builds.
+
 ## Monitoring
 
 If `HEALTHCHECK_PRICE_URL` points to a [healthchecks.io](https://healthchecks.io)

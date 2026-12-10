@@ -116,7 +116,8 @@ When an admin confirms **Mettre à jour**, the backend drops
    started again and the run is *failed*.
 5. **Rebuilds and starts** the stack (`docker compose up -d --build --wait`).
    Database migrations run when the backend starts.
-6. **Verifies** that the backend answers with the new version.
+6. **Verifies** that the application answers with the new version through
+   nginx (the path browsers take), not only inside the backend container.
 
 The admin page follows each step and shows the result and the log of the run.
 
