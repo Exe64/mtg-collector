@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { readdir, stat } from 'node:fs/promises';
+import { readdir, readFile, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { query, pool } from '../config/db.js';
@@ -38,9 +38,30 @@ async function lastBackup() {
       sizeBytes: latest.size,
       count: files.length,
       encrypted: latest.name.endsWith('.gpg'),
+      // La sauvegarde est quotidienne : au-delà de 48 h, deux passages ont manqué (#64).
+      stale: Date.now() - latest.mtime > 48 * 3600 * 1000,
     };
   } catch {
     return null; // dossier non monté / inaccessible
+  }
+}
+
+// Dernier test de restauration : fichier écrit par deploy/verify-backup.sh dans le dossier
+// des sauvegardes. `stale` : le test est hebdomadaire, plus de 8 jours veut dire qu'il ne tourne plus.
+async function lastRestoreTest() {
+  try {
+    const t = JSON.parse(await readFile(join(BACKUP_DIR_RO, 'restore-test.json'), 'utf8'));
+    const at = new Date(t.at);
+    if (Number.isNaN(at.getTime())) return null;
+    return {
+      at: at.toISOString(),
+      ok: t.ok === true,
+      dump: String(t.dump || ''),
+      message: String(t.message || '').slice(0, 300),
+      stale: Date.now() - at.getTime() > 8 * 24 * 3600 * 1000,
+    };
+  } catch {
+    return null; // jamais lancé, dossier non monté ou fichier illisible
   }
 }
 
@@ -52,10 +73,11 @@ router.get('/status', async (req, res, next) => {
     let redisUp = false;
     try { redisUp = (await redis.ping()) === 'PONG'; } catch { redisUp = false; }
 
-    const [counts, jobs, backup, settings] = await Promise.all([
+    const [counts, jobs, backup, restoreTest, settings] = await Promise.all([
       query('SELECT (SELECT count(*) FROM cards)::int AS cards, (SELECT count(*) FROM sets)::int AS sets'),
       jobHistory(),
       lastBackup(),
+      lastRestoreTest(),
       getSettings(),
     ]);
 
@@ -71,6 +93,7 @@ router.get('/status', async (req, res, next) => {
         lastPriceJob: jobs['price-job']?.lastOkAt ?? null,
       },
       backup,
+      restoreTest,
       jobs,
       settings,
     });

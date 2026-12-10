@@ -37,13 +37,31 @@ paste the token into `rclone config` on the server, then set
 ## Restore drill
 
 [`deploy/verify-backup.sh`](../deploy/verify-backup.sh) restores the latest
-dump into a **throwaway** PostgreSQL container and counts rows, without
-touching production. Run it from time to time:
+dump into a **throwaway** PostgreSQL container, without touching production.
+It fails when:
+
+- the dump cannot be decrypted or decompressed, or any SQL statement fails
+  during the restore;
+- one of the tables that cannot be rebuilt (`users`, `collection_entries`,
+  `collection_snapshots`, `wishlist`, `decks`) is missing;
+- a table holds fewer rows than production allows for. Production is only
+  read (row counts). Because the dump is a few hours old, up to 20 % of the
+  rows may be missing (`MTG_VERIFY_TOLERANCE`); a table that has rows in
+  production can never be empty in the dump.
 
 ```bash
 ./deploy/verify-backup.sh            # latest dump
 ./deploy/verify-backup.sh <dump>     # a specific one
+
+# Weekly, Sunday at 03:00 (host crontab, next to the backup line)
+0 3 * * 0 /opt/mtg-collector/deploy/verify-backup.sh >> /var/log/mtg-backup.log 2>&1
 ```
+
+The exit code is 0 when the dump is restorable and consistent, 1 otherwise.
+The result is written to `restore-test.json` in the backup directory, which
+**Administration** displays: date, outcome and the reason for a failure. It
+also flags a last backup older than 48 hours and a last drill older than
+8 days, the signs that a cron line stopped running.
 
 ## Restore
 

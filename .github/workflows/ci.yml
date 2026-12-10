@@ -134,12 +134,12 @@ jobs:
         run: npm test
         working-directory: e2e
 
-  # Agent de mise à jour hôte (deploy/updater/) : lint shell + dry-run avec faux docker compose
+  # Scripts hôte (deploy/) : lint shell de tous les scripts + dry-run de l'agent de mise à jour avec faux docker compose
   updater:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
       - name: ShellCheck
-        run: shellcheck deploy/release.sh deploy/updater/*.sh
+        run: shellcheck deploy/*.sh deploy/updater/*.sh
       - name: Dry-run de l'agent (faux docker compose, remote git jetable)
         run: ./deploy/updater/test-updater.sh

@@ -90,6 +90,7 @@ if [ ! -s "$file" ]; then
 fi
 
 # Rotation : ne garder que les KEEP plus récents (chiffrés ou non)
+# shellcheck disable=SC2012 # noms générés par ce script : pas de caractère spécial
 ls -1t "$BACKUP_DIR"/magic_collection_*.sql.gz* 2>/dev/null | tail -n +"$((KEEP + 1))" | xargs -r rm -f
 
 # Copie hors-machine (protection contre la perte du VPS lui-même)

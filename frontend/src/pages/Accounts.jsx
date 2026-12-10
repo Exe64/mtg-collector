@@ -169,6 +169,22 @@ export default function Accounts() {
                   {status.backup
                     ? <>{fmtDate(status.backup.at)} · {fmtSize(status.backup.sizeBytes)} {status.backup.encrypted && '🔒'} · {status.backup.count} fichier(s)</>
                     : <span className="text-slate-500">dossier non monté / aucune</span>}
+                  {status.backup?.stale && <span className="text-rose-400"> · plus de 48 h : la sauvegarde ne tourne plus</span>}
+                </span>
+              </div>
+              <div className="flex justify-between gap-3 text-sm mt-2">
+                <span className="text-slate-400 shrink-0">Dernier test de restauration</span>
+                <span className="text-right">
+                  {!status.restoreTest && <span className="text-slate-500">jamais lancé</span>}
+                  {status.restoreTest && (
+                    <>
+                      {fmtDate(status.restoreTest.at)} ·{' '}
+                      <span className={status.restoreTest.ok ? 'text-emerald-400' : 'text-rose-400'}>
+                        {status.restoreTest.ok ? 'réussi' : `échec : ${status.restoreTest.message}`}
+                      </span>
+                      {status.restoreTest.stale && <span className="text-rose-400"> · plus de 8 jours : le test ne tourne plus</span>}
+                    </>
+                  )}
                 </span>
               </div>
             </div>

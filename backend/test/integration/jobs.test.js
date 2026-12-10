@@ -11,6 +11,11 @@ test('intégration jobs : état durable, alerte, rattrapage', { skip: RUN ? fals
   process.env.COOKIE_SECURE = 'false';
   process.env.TRUST_PROXY = '0';
 
+  // Dossier des sauvegardes lu par l'Administration : un dossier jetable, posé avant l'import de l'application.
+  const { mkdtemp, writeFile, utimes, rm } = await import('node:fs/promises');
+  const backupDir = await mkdtemp(`${(await import('node:os')).tmpdir()}/mtg-backups-`);
+  process.env.BACKUP_DIR_RO = backupDir;
+
   const request = (await import('supertest')).default;
   const { pool } = await import('../../src/config/db.js');
   const { redis } = await import('../../src/config/redis.js');
@@ -21,6 +26,7 @@ test('intégration jobs : état durable, alerte, rattrapage', { skip: RUN ? fals
   t.after(async () => {
     await pool.end().catch(() => {});
     await redis.quit().catch(() => {});
+    await rm(backupDir, { recursive: true, force: true });
   });
 
   await pool.query('TRUNCATE collection_entries, collection_log, refresh_tokens, users, cards, job_status RESTART IDENTITY CASCADE');
@@ -98,6 +104,32 @@ test('intégration jobs : état durable, alerte, rattrapage', { skip: RUN ? fals
     const s = await status();
     assert.deepEqual(Object.keys(s.jobs).sort(), ['price-job', 'sync-bulk', 'sync-fr']);
     assert.ok(s.data.lastBulkSync);
+  });
+
+  await t.test('sauvegardes : ancienneté signalée au-delà de 48 h, dernier test de restauration affiché', async () => {
+    let s = await status();
+    assert.equal(s.backup, null);
+    assert.equal(s.restoreTest, null);
+
+    const dump = `${backupDir}/magic_collection_20261208-020000.sql.gz`;
+    await writeFile(dump, 'x');
+    assert.equal((await status()).backup.stale, false);
+    const old = new Date(Date.now() - 49 * 3600 * 1000);
+    await utimes(dump, old, old);
+    const test = (at, ok, message) => writeFile(`${backupDir}/restore-test.json`, JSON.stringify({ at, ok, dump: 'magic_collection_20261208-020000.sql.gz', message, tables: {} }));
+    await test(new Date().toISOString(), false, 'sauvegarde incomplète — users : 0 ligne(s) restaurée(s) pour 3 en production');
+    s = await status();
+    assert.equal(s.backup.stale, true);
+    assert.equal(s.backup.count, 1); // le fichier de résultat n'est pas compté comme une sauvegarde
+    assert.deepEqual([s.restoreTest.ok, s.restoreTest.stale], [false, false]);
+    assert.match(s.restoreTest.message, /users : 0 ligne/);
+
+    await test(new Date(Date.now() - 9 * 24 * 3600 * 1000).toISOString(), true, 'restauration complète');
+    s = await status();
+    assert.deepEqual([s.restoreTest.ok, s.restoreTest.stale], [true, true]);
+
+    await writeFile(`${backupDir}/restore-test.json`, '{ illisible');
+    assert.equal((await status()).restoreTest, null);
   });
 
   await t.test('rattrapage au démarrage : seulement si le dernier lancement date de plus d\'une période', async () => {

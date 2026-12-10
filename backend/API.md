@@ -154,7 +154,7 @@ Les alertes sont évaluées par le job quotidien après la MAJ des prix : seuil 
 ## Administration (admin)
 | Méthode | Route | Corps | Réponse |
 |---|---|---|---|
-| GET | `/api/admin/status` | — | `{ version, health, data, backup, jobs, settings }` — `jobs[<nom>]` : `{ running, startedAt, lastOkAt, info, lastFailAt, error }`, lu en base (table `job_status`) donc conservé après un redémarrage ; `data.lastBulkSync` et `data.lastPriceJob` : dernière réussite du job correspondant, `null` si aucune n'est enregistrée |
+| GET | `/api/admin/status` | — | `{ version, health, data, backup, jobs, settings }` — `jobs[<nom>]` : `{ running, startedAt, lastOkAt, info, lastFailAt, error }`, lu en base (table `job_status`) donc conservé après un redémarrage ; `data.lastBulkSync` et `data.lastPriceJob` : dernière réussite du job correspondant, `null` si aucune n'est enregistrée ; `backup.stale` : dernière sauvegarde de plus de 48 h ; `restoreTest` : `{ at, ok, dump, message, stale }` lu dans `restore-test.json` (écrit par `deploy/verify-backup.sh`), `stale` au-delà de 8 jours, `null` si le test n'a jamais tourné |
 | GET | `/api/admin/updates` | — | `{ current, latest: { tag, version, name, notes, url, publishedAt } \| null, checkedAt, updateAvailable, error? }` (cache Redis) |
 | POST | `/api/admin/updates/check` | — | idem, vérification forcée auprès de GitHub (limite 10/h) |
 | POST | `/api/admin/updates/apply` | — | `202 { requested, requestedAt, from, to }` / `409` (aucune mise à jour, demande en attente ou en cours) / `503` (agent non installé) — voir [doc/updating.md](../doc/updating.md) |
