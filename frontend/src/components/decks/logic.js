@@ -42,23 +42,62 @@ export function groupByType(cards) {
     .map((g) => [g, map.get(g).sort((a, b) => a.name.localeCompare(b.name))]);
 }
 
+export const isLand = (c) => /\bLand\b/.test(String(c.type_line || '').split(' // ')[0]);
+const WUBRG = [...'WUBRG'];
+
 /**
- * Statistiques des zones comptées : courbe de mana (hors terrains, 7 = 7+),
- * cartes par couleur (incolores à part), exemplaires par type.
+ * Statistiques des zones comptées : courbe de mana (hors terrains, 7 = 7+), coût moyen,
+ * cartes par couleur (incolores à part), exemplaires par type, terrains face au repère du
+ * format (36 en Commander, 24 sinon : celui du pack de lands), et par couleur les symboles
+ * des coûts face aux terrains qui la produisent.
+ * Un terrain produit les couleurs de son identité ; `any_color` (Command Tower, Evolving
+ * Wilds…) vaut pour chaque couleur demandée. Un symbole hybride compte pour ses deux couleurs.
+ * `gameChangers` : noms concernés, en Commander seulement (null ailleurs).
  */
-export function deckStats(cards) {
+export function deckStats(cards, format) {
   const counted = cards.filter((c) => COUNTED.has(c.zone));
   const curve = Array(8).fill(0);
   const colors = { W: 0, U: 0, B: 0, R: 0, G: 0, C: 0 };
+  const symbols = { W: 0, U: 0, B: 0, R: 0, G: 0 };
+  const sources = { W: 0, U: 0, B: 0, R: 0, G: 0 };
+  let [spells, cmc, lands, anyColor] = [0, 0, 0, 0];
   for (const c of counted) {
-    const front = String(c.type_line || '').split(' // ')[0];
-    if (/\bLand\b/.test(front)) continue;
+    if (isLand(c)) {
+      lands += c.qty;
+      if (c.any_color) anyColor += c.qty;
+      else for (const k of c.color_identity || []) if (k in sources) sources[k] += c.qty;
+      continue;
+    }
+    spells += c.qty;
+    cmc += (c.cmc || 0) * c.qty;
     curve[Math.min(7, Math.floor(c.cmc || 0))] += c.qty;
     const cs = c.colors?.length ? c.colors : ['C'];
     for (const k of cs) if (k in colors) colors[k] += c.qty;
+    for (const sym of String(c.mana_cost || '').match(/\{[^}]+\}/g) || []) {
+      for (const k of WUBRG) if (sym.includes(k)) symbols[k] += c.qty;
+    }
   }
+  for (const k of WUBRG) if (symbols[k]) sources[k] += anyColor;
+  const share = (map, k) => {
+    const total = WUBRG.reduce((s, x) => s + map[x], 0);
+    return total ? Math.round((100 * map[k]) / total) : 0;
+  };
+  const mana = WUBRG.filter((k) => symbols[k] || sources[k]).map((k) => ({
+    color: k, symbols: symbols[k], symbolPct: share(symbols, k), sources: sources[k], sourcePct: share(sources, k),
+  }));
   const types = groupByType(counted).map(([label, list]) => [label, list.reduce((s, c) => s + c.qty, 0)]);
-  return { curve, colors, types };
+  return {
+    curve,
+    colors,
+    types,
+    avgCmc: spells ? cmc / spells : null,
+    lands,
+    landTarget: COMMANDER_FORMATS.has(format) ? 36 : 24,
+    mana,
+    gameChangers: format === 'commander'
+      ? [...new Set(counted.filter((c) => c.game_changer).map((c) => c.name))].sort((a, b) => a.localeCompare(b))
+      : null,
+  };
 }
 
 /**

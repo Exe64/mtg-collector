@@ -162,7 +162,7 @@ export default function DeckDetail() {
         </section>
       )}
 
-      {cards.length > 0 && <Stats cards={cards} />}
+      {cards.length > 0 && <Stats cards={cards} format={deck.format} />}
 
       <section className={`${panel} min-w-0`}>
         <AddCard deckId={id} onAdded={load} identity={COMMANDER_FORMATS.has(deck.format) && commanders.length ? identity.join('') : null} />

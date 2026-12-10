@@ -130,7 +130,7 @@ async function deckLines(deckIds) {
     `SELECT dc.id, dc.deck_id, dc.zone, dc.quantity AS qty, dc.finish,
             c.scryfall_id, c.oracle_id, c.name, c.name_fr, c.set_code, c.set_name, c.collector_number,
             c.type_line, c.mana_cost, c.cmc, c.colors, c.color_identity, c.oracle_text,
-            c.image_uri, c.image_uri_small, c.legalities, c.legal_commander,
+            c.image_uri, c.image_uri_small, c.legalities, c.legal_commander, c.game_changer,
             CASE WHEN dc.finish = 'nonfoil' THEN COALESCE(c.prices_eur, c.prices_eur_foil)
                  ELSE COALESCE(c.prices_eur_foil, c.prices_eur) END AS eur
      FROM deck_cards dc JOIN cards c ON c.id = dc.card_id
@@ -339,11 +339,13 @@ export async function deckDetail(userId, deck) {
   const missingEur = missing.reduce((s, [k, q]) => s + (cheapest.get(k)?.eur || 0) * (q - (owned.get(k) || 0)), 0);
   const valueEur = lines.filter((l) => COUNTED.has(l.zone)).reduce((s, l) => s + (l.eur || 0) * l.qty, 0);
 
-  const cards = lines.map(({ deck_id: _d, legalities: _l, oracle_text: _o, ...l }) => {
+  const cards = lines.map(({ deck_id: _d, legalities: _l, oracle_text: text, ...l }) => {
     const k = frontKey(l.name);
     const have = owned.get(k) || 0;
     return {
       ...l,
+      // Terrain sans identité de couleur qui donne pourtant de la couleur (Command Tower, Evolving Wilds…)
+      any_color: isLand(l) && ANY_COLOR.test(text || ''),
       owned: have,
       missing: COUNTED.has(l.zone) && !l.basic ? Math.max(0, (needed.get(k) || 0) - have) : 0,
       cheapest_eur: cheapest.get(k)?.eur ?? null,
@@ -523,6 +525,8 @@ export function restoreVersion(deckId, versionId) {
 export const WUBRG = 'WUBRG';
 const BASIC_OF = { W: 'Plains', U: 'Island', B: 'Swamp', R: 'Mountain', G: 'Forest', C: 'Wastes' };
 export const isLand = (l) => /\bLand\b/.test(String(l.type_line || '').split(' // ')[0]);
+// ponytail: mana produit lu dans le texte, faute de colonne ; un terrain au texte inhabituel passe à côté
+const ANY_COLOR = /mana of any (one )?(color|type)|basic land card/i;
 
 /** Names → Map frontKey -> card id, alternate names and unsynced cards included (Scryfall). */
 export async function resolveIds(userId, names) {

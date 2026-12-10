@@ -207,6 +207,28 @@ test('intégration decks : noms français des listes collées', { skip: RUN ? fa
     assert.equal((await api('post', '/api/decks/missing-to-wishlist').send({ text: 'Maybeboard\n1 Comet' })).status, 400);
   });
 
+  await t.test('fiche deck : Game Changers et terrains de toutes couleurs signalés pour les statistiques', async () => {
+    await pool.query(
+      `INSERT INTO cards (scryfall_id, name, type_line, oracle_text, game_changer) VALUES
+         ($1, 'Command Tower', 'Land', 'Add one mana of any color in your commander''s color identity.', false),
+         ($2, 'Evolving Wilds', 'Land', 'Search your library for a basic land card, put it onto the battlefield tapped.', false),
+         ($3, 'Rhystic Study', 'Enchantment', 'Whenever an opponent casts a spell, you may draw a card.', true),
+         ($4, 'Chromatic Lantern', 'Artifact', 'Lands you control have "{T}: Add one mana of any color."', false)`,
+      [id(8), id(9), id(10), id(11)],
+    );
+    const { body: { id: deck } } = await api('post', '/api/decks').send({
+      name: 'Stats', format: 'commander',
+      text: '1 Command Tower\n1 Evolving Wilds\n1 Steam Vents\n1 Rhystic Study\n1 Chromatic Lantern',
+    });
+    const by = Object.fromEntries((await api('get', `/api/decks/${deck}`)).body.cards.map((c) => [c.name, c]));
+    // Seuls les terrains portent `any_color` : la Lanterne a le même texte mais n'est pas une source comptée.
+    assert.deepEqual(
+      ['Command Tower', 'Evolving Wilds', 'Steam Vents', 'Rhystic Study', 'Chromatic Lantern'].map((n) => [by[n].any_color, by[n].game_changer]),
+      [[true, false], [true, false], [false, false], [false, true], [false, false]],
+    );
+    assert.equal('oracle_text' in by['Command Tower'], false);
+  });
+
   await t.test('pack de lands : nom français reconnu', async () => {
     const res = await api('post', '/api/land-packs')
       .send({ name: 'Izzet', cards: [{ name: 'Cheminées à vapeur', quantity: 1 }] });

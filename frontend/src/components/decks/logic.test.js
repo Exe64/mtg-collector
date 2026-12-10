@@ -21,6 +21,37 @@ test('deckStats : courbe hors terrains et peut-être, couleurs, types', () => {
   assert.deepEqual(s.types, [['Créatures', 2], ['Terrains', 30], ['Éphémères', 4]]);
 });
 
+test('deckStats : coût moyen, terrains face au repère, symboles face aux sources, Game Changers', () => {
+  const land = (name, identity, o = {}) => card(name, { cmc: 0, colors: [], mana_cost: '', color_identity: identity, type_line: 'Land', ...o });
+  const deck = [
+    card('Krenko', { zone: 'commander', cmc: 4, mana_cost: '{2}{R}{R}', type_line: 'Legendary Creature — Goblin' }),
+    card('Bolt', { qty: 2, cmc: 1, mana_cost: '{R}' }),
+    card('Fire // Ice', { cmc: 4, mana_cost: '{1}{R} // {1}{U}', colors: ['R', 'U'] }),
+    card('Boros Charm', { cmc: 2, mana_cost: '{R/W}{R/W}', colors: ['R', 'W'], game_changer: true }),
+    card('Sol Ring', { cmc: 1, mana_cost: '{1}', colors: [], type_line: 'Artifact', game_changer: true }),
+    land('Mountain', ['R'], { qty: 6, type_line: 'Basic Land — Mountain' }),
+    land('Steam Vents', ['U', 'R']),
+    land('Command Tower', [], { any_color: true }),
+    land('Reliquary Tower', []),                                    // incolore : source d'aucune couleur
+    card('Side', { zone: 'side', mana_cost: '{G}', game_changer: true }),
+  ];
+  const s = deckStats(deck, 'commander');
+  assert.equal(s.avgCmc, 13 / 6); // (4 + 2×1 + 4 + 2 + 1) / 6 sorts
+  assert.deepEqual([s.lands, s.landTarget], [9, 36]);
+  // R : 2 + 2 + 1 + 2 = 7 symboles ; U : 1 ; W : 2 (hybride). Sources : R 6 + 1 + tour, U 1 + tour, W tour seule.
+  assert.deepEqual(s.mana, [
+    { color: 'W', symbols: 2, symbolPct: 20, sources: 1, sourcePct: 9 },
+    { color: 'U', symbols: 1, symbolPct: 10, sources: 2, sourcePct: 18 },
+    { color: 'R', symbols: 7, symbolPct: 70, sources: 8, sourcePct: 73 },
+  ]);
+  assert.deepEqual(s.gameChangers, ['Boros Charm', 'Sol Ring']);
+
+  const other = deckStats(deck, 'modern');
+  assert.deepEqual([other.landTarget, other.gameChangers], [24, null]);
+  const empty = deckStats([], 'commander');
+  assert.deepEqual([empty.avgCmc, empty.lands, empty.mana, empty.gameChangers], [null, 0, [], []]);
+});
+
 test('savedDeckText : sections dans l\'ordre, zones vides omises', () => {
   const text = savedDeckText([card('Sol Ring'), card('Krenko', { zone: 'commander' }), card('Pyro', { zone: 'side', qty: 2 })]);
   assert.equal(text, 'Commander\n1 Krenko\n\nDeck\n1 Sol Ring\n\nSideboard\n2 Pyro');
