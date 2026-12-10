@@ -136,6 +136,9 @@ Chaque ligne porte `quantity`, `target_eur` et `target_reached` (prix courant �
 | DELETE | `/api/alerts/:id` | — | `204` |
 | GET | `/api/alerts/notifications` | — | `{ notifications[], unread }` |
 | POST | `/api/alerts/notifications/read` | `{ id? }` | `204` (marque lue(s)) |
+| GET | `/api/alerts/report` | — | `{ enabled }` : rapport hebdomadaire du lundi pour ce compte (activé par défaut) |
+| PUT | `/api/alerts/report` | `{ enabled }` | `204` |
+| POST | `/api/alerts/report/send` | — | `{ message }` : rapport écrit dans la cloche (notification `weekly_report`) et envoyé sur le webhook Discord du compte, tout de suite ; `message: null` tant que la collection n'a aucun relevé de valeur |
 | GET | `/api/alerts/discord` | — | `{ configured }` (l'adresse du webhook n'est jamais renvoyée) |
 | PUT | `/api/alerts/discord` | `{ url \| null }` | `204` ; `400` hors `https://discord.com/api/webhooks/…` |
 | POST | `/api/alerts/discord/test` | — | `204` ; `400` sans webhook ; `502` si Discord refuse |

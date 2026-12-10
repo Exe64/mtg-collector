@@ -129,4 +129,57 @@ test('intégration valeur : mouvements, alertes, courbe, rapport', { skip: RUN ?
     const all = (await as('get', '/api/collection/snapshots?days=all')).body.snapshots;
     assert.deepEqual([Number(all[0].total_value_eur), Number(all.at(-1).total_value_eur)], [1000, 100]);
   });
+
+  await t.test('rapport hebdomadaire : contenu, interrupteur, fraîcheur des prix, Discord', async () => {
+    const { runWeeklyReport, weeklyMessage } = await import('../../src/services/weeklyReport.js');
+    const discord = t.mock.method(globalThis, 'fetch', async () => ({ ok: true, status: 204 }));
+    const reports = async (uid = userId) => (await pool.query(
+      "SELECT message FROM notifications WHERE user_id = $1 AND type = 'weekly_report' ORDER BY id", [uid],
+    )).rows.map((r) => r.message);
+
+    // Relevés du test précédent : 100 € aujourd'hui, 107 € il y a 7 jours.
+    const expected = /^Rapport de la semaine : collection à 100,00 € \(−7,00 €, −6,5 % depuis le \d{2}\/\d{2}\/\d{4}\)\. Effet marché sur 7 jours : −2,00 € \(4 cartes\)\. Plus forte hausse : Lightning Bolt ×10 \(\+5,00 €\)\. Plus forte baisse : Mox Opal ×2 \(−6,00 €\)\.$/;
+    assert.match(await weeklyMessage(userId), expected);
+
+    // Job du lundi : un rapport pour le compte qui a des relevés, rien pour le compte sans collection.
+    assert.deepEqual(await runWeeklyReport(), { reports: 1 });
+    assert.equal((await reports()).length, 1);
+    assert.match((await reports())[0], expected);
+    assert.equal(discord.mock.callCount(), 0, 'aucun webhook enregistré : rien ne part');
+
+    // Interrupteur : activé par défaut, coupé → plus de rapport planifié ; l'envoi à la demande reste possible.
+    assert.deepEqual((await as('get', '/api/alerts/report')).body, { enabled: true });
+    assert.equal((await as('put', '/api/alerts/report').send({ enabled: 'non' })).status, 400);
+    assert.equal((await as('put', '/api/alerts/report').send({ enabled: false })).status, 204);
+    assert.deepEqual((await as('get', '/api/alerts/report')).body, { enabled: false });
+    assert.deepEqual(await runWeeklyReport(), { reports: 0 });
+    assert.equal((await reports()).length, 1);
+
+    // À la demande, avec un webhook : cloche et Discord.
+    assert.equal((await as('put', '/api/alerts/discord').send({ url: 'https://discord.com/api/webhooks/123456789/abc-DEF_123' })).status, 204);
+    const now = await as('post', '/api/alerts/report/send');
+    assert.equal(now.status, 200);
+    assert.match(now.body.message, expected);
+    assert.equal((await reports()).length, 2);
+    assert.equal(discord.mock.callCount(), 1);
+    assert.match(JSON.parse(discord.mock.calls[0].arguments[1].body).content, /Rapport de la semaine/);
+
+    // Moins d'une semaine d'historique : valeur donnée, pas de variation inventée.
+    await pool.query('DELETE FROM collection_snapshots WHERE user_id = $1 AND snapshot_date < CURRENT_DATE', [userId]);
+    assert.match(await weeklyMessage(userId), /^Rapport de la semaine : collection à 100,00 €\. Pas encore une semaine d'historique/);
+
+    // Job de prix en panne : dernier relevé vieux de 3 jours → le rapport le dit, sans variation.
+    await pool.query(
+      `UPDATE collection_snapshots SET snapshot_date = CURRENT_DATE - 3 WHERE user_id = $1;`, [userId],
+    );
+    const stale = await weeklyMessage(userId);
+    assert.match(stale, /^Rapport de la semaine : collection à 100,00 € au \d{2}\/\d{2}\/\d{4}\. Les prix n'ont pas été mis à jour depuis cette date/);
+    assert.doesNotMatch(stale, /Effet marché|hausse|baisse/);
+
+    // Aucun relevé : pas de rapport, la route le dit par un message nul.
+    await pool.query('DELETE FROM collection_snapshots WHERE user_id = $1', [userId]);
+    assert.equal(await weeklyMessage(userId), null);
+    assert.deepEqual((await as('post', '/api/alerts/report/send')).body, { message: null });
+    assert.equal((await reports()).length, 2);
+  });
 });

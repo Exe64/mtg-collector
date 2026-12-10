@@ -10,6 +10,7 @@ import { getSettings } from './settings.js';
 import { startJob, lastStartedAt } from './jobRunner.js';
 import { refreshCommanderCache } from './edhrec.js';
 import { checkForUpdates } from './updates.js';
+import { runWeeklyReport } from './weeklyReport.js';
 
 // Dead-man's-switch : ping un check externe (succès / échec). No-op si HEALTHCHECK_PRICE_URL absent.
 async function pingHealthcheck(suffix = '') {
@@ -95,6 +96,13 @@ export async function scheduleDailyJob() {
     startJob('commander-cache', refreshCommanderCache);
   }, { timezone: 'UTC' });
   logger.info('cache commandants planifié (chaque jour 05:30 UTC)');
+
+  // Rapport hebdomadaire de valeur (#65) : le lundi, après le job de prix de minuit UTC.
+  // ponytail: un lundi passé à l'arrêt n'est pas rattrapé ; « Recevoir maintenant » sur la page Alertes y supplée.
+  cron.schedule('0 7 * * 1', () => {
+    startJob('weekly-report', runWeeklyReport);
+  }, { timezone: 'UTC' });
+  logger.info('rapport hebdomadaire planifié (lundi 07:00 UTC)');
 
   // Nouvelle version publiée ? (GitHub Releases ; résultat mis en cache pour l'admin)
   cron.schedule('15 6 * * *', () => {

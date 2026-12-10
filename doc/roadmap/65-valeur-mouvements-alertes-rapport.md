@@ -57,7 +57,7 @@ Lire l'effet réel des prix sur la collection demande encore du calcul de tête 
 - [x] Étape 1 — Mouvements : nombre d'exemplaires et impact total par ligne, tri par impact ou par variation unitaire, ligne « Effet marché sur la période » (S · standard → Sonnet)
 - [x] Étape 2 — Alertes : « Réarmer », seuil modifiable sur place, écart restant affiché ; la pastille disparaît dès la lecture (S · standard → Sonnet)
 - [x] Étape 3 — Courbe de valeur : période « Tout », variation en euros et en pourcentage sur la période affichée, minimum et maximum (S · standard → Sonnet)
-- [ ] Étape 4 — Rapport hebdomadaire le lundi matin, dans la cloche et sur Discord, avec un interrupteur sur la page Alertes (S · standard → Sonnet)
+- [x] Étape 4 — Rapport hebdomadaire le lundi matin, dans la cloche et sur Discord, avec un interrupteur sur la page Alertes (S · standard → Sonnet)
 - [ ] 🧪 Tests — Rédiger et exécuter la procédure de test
 - [ ] ✅ Validation — Vérifier les résultats des tests et clôturer
 
@@ -68,6 +68,10 @@ Lire l'effet réel des prix sur la collection demande encore du calcul de tête 
 | Impact d'un mouvement | Variation unitaire multipliée par la quantité de la finition suivie seulement | La requête ne suit qu'une finition par carte ; multiplier par le total surévaluerait |
 | Rapport hebdomadaire | Lundi matin, cloche et Discord, interrupteur sur la page Alertes | Validé le 2026-12-10 |
 | Job de prix en échec dans la semaine | Le rapport le dit au lieu d'afficher une variation nulle | Principe « dire la fraîcheur des données » |
+| Rapport : activation | Activé par défaut pour chaque compte, coupé d'un interrupteur | Un rapport éteint par défaut resterait invisible ; sans webhook, il ne sort pas de l'application |
+| Rapport : envoi à la demande | Bouton « Recevoir le rapport maintenant » sur la page Alertes | Permet de le voir sans attendre lundi ; supplée un lundi passé à l'arrêt, qui n'est pas rattrapé |
+| Rapport : horaire | Lundi 07:00 UTC | Après le job de prix de minuit UTC ; tous les jobs sont planifiés en UTC |
+| Réarmement d'une alerte | Une seule route : réarme, avec un nouveau seuil s'il est donné | Modifier le seuil d'une alerte déclenchée la réarme, comme le fait déjà sa recréation |
 
 ## Tests
 

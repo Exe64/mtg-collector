@@ -80,6 +80,61 @@ function Discord() {
   );
 }
 
+// Rapport hebdomadaire de valeur (#65) : interrupteur du compte, et envoi à la demande.
+function WeeklyReport({ onSent }) {
+  const [enabled, setEnabled] = useState(null); // null tant que le réglage n'est pas chargé
+  const [busy, setBusy] = useState(false);
+  const [status, setStatus] = useState(null);
+
+  useEffect(() => {
+    api('/alerts/report').then((d) => setEnabled(d.enabled)).catch(() => {});
+  }, []);
+
+  async function run(action) {
+    setBusy(true);
+    setStatus(null);
+    try {
+      setStatus({ ok: true, text: await action() });
+    } catch (err) {
+      setStatus({ ok: false, text: err.message });
+    } finally {
+      setBusy(false);
+    }
+  }
+  const toggle = (e) => {
+    const next = e.target.checked;
+    run(async () => {
+      await api('/alerts/report', { method: 'PUT', body: { enabled: next } });
+      setEnabled(next);
+      return next ? 'Rapport hebdomadaire activé.' : 'Rapport hebdomadaire coupé.';
+    });
+  };
+  const sendNow = () => run(async () => {
+    const { message } = await api('/alerts/report/send', { method: 'POST' });
+    if (!message) return 'Pas encore de relevé de valeur : le rapport viendra après la première mise à jour des prix.';
+    onSent();
+    return 'Rapport envoyé : il est dans les notifications ci-dessus.';
+  });
+
+  return (
+    <section className="bg-slate-800/50 border border-white/[0.06] rounded-xl p-4">
+      <h2 className="text-sm font-semibold text-slate-300 mb-2">Rapport hebdomadaire</h2>
+      <p className="text-xs text-slate-400 mb-3">
+        Chaque lundi matin : valeur de la collection, variation sur la semaine, effet des prix, plus forte hausse et plus forte baisse.
+        Il arrive dans les notifications, et sur Discord si un webhook est enregistré.
+      </p>
+      <div className="flex flex-wrap items-center gap-3">
+        <label className="flex items-center gap-2 text-sm mr-auto">
+          <input type="checkbox" role="switch" checked={enabled === true} disabled={busy || enabled == null} onChange={toggle} className="h-4 w-4 accent-indigo-500" />
+          Recevoir le rapport hebdomadaire
+        </label>
+        <button type="button" onClick={sendNow} disabled={busy} className="btn-outline disabled:opacity-50">Recevoir le rapport maintenant</button>
+      </div>
+      <p role="status" className={`mt-2 text-xs min-h-4 ${status?.ok ? 'text-emerald-400' : 'text-rose-400'}`}>{status?.text}</p>
+    </section>
+  );
+}
+
 const euros = (v) => `${Number(v).toFixed(2).replace('.', ',')} €`;
 
 // Ce qui sépare le prix actuel du seuil, dit en clair. null sans prix connu.
@@ -182,6 +237,10 @@ export default function Alerts() {
   }, []);
 
   useEffect(() => { load(); }, [load]);
+  // Après un envoi à la demande : seule la liste des notifications est relue, déjà lue puisqu'affichée.
+  const reloadNotifs = () => api('/alerts/notifications')
+    .then((n) => { setNotifs(n.notifications || []); return api('/alerts/notifications/read', { method: 'POST' }); })
+    .catch(() => {});
 
   async function remove(id) {
     await api(`/alerts/${id}`, { method: 'DELETE' });
@@ -235,6 +294,7 @@ export default function Alerts() {
         )}
       </section>
 
+      <WeeklyReport onSent={reloadNotifs} />
       <Discord />
     </div>
   );

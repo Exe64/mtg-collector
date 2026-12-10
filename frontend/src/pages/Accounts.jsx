@@ -223,6 +223,7 @@ export default function Accounts() {
           <JobLine label="Sync noms FR" job={status?.jobs?.['sync-fr']} runningLabel="sync en cours" />
           <JobLine label="MAJ des prix" job={status?.jobs?.['price-job']} runningLabel="MAJ en cours" staleCards />
           <JobLine label="Cache commandants" job={status?.jobs?.['commander-cache']} runningLabel="récupération en cours" />
+          <JobLine label="Rapport hebdomadaire" job={status?.jobs?.['weekly-report']} runningLabel="envoi en cours" />
         </div>
       </section>
 

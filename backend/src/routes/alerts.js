@@ -8,6 +8,8 @@ import {
   listNotifications, markNotificationsRead,
 } from '../services/alerts.js';
 import { DISCORD_WEBHOOK, getWebhook, setWebhook, sendDiscord } from '../services/discord.js';
+import { sendWeeklyReport } from '../services/weeklyReport.js';
+import { query } from '../config/db.js';
 
 const router = Router();
 router.use(requireAuth);
@@ -56,6 +58,36 @@ router.post('/discord/test', async (req, res, next) => {
     return res.status(204).end();
   } catch (err) {
     return next(err);
+  }
+});
+
+// GET /api/alerts/report  → { enabled } : rapport hebdomadaire du lundi pour ce compte
+router.get('/report', async (req, res, next) => {
+  try {
+    const { rows } = await query('SELECT weekly_report FROM users WHERE id = $1', [req.user.id]);
+    res.json({ enabled: rows[0]?.weekly_report === true });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// PUT /api/alerts/report  { enabled }
+router.put('/report', validateBody(z.object({ enabled: z.boolean() })), async (req, res, next) => {
+  try {
+    await query('UPDATE users SET weekly_report = $2 WHERE id = $1', [req.user.id, req.body.enabled]);
+    res.status(204).end();
+  } catch (err) {
+    next(err);
+  }
+});
+
+// POST /api/alerts/report/send  → { message } : rapport écrit dans la cloche et envoyé sur Discord
+// tout de suite ; message null tant que la collection n'a aucun relevé de valeur.
+router.post('/report/send', async (req, res, next) => {
+  try {
+    res.json({ message: await sendWeeklyReport(req.user.id) });
+  } catch (err) {
+    next(err);
   }
 });
 

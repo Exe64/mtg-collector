@@ -10,6 +10,7 @@ The backend schedules its own jobs (no host cron needed):
 | Sunday 04:00 | Weekly sync | `sync:bulk` then French names |
 | Daily 05:30 | EDHREC cache | Warms the commander data cache |
 | Daily 06:15 | Update check | Looks for a newer GitHub Release, see [updating](updating.md) |
+| Monday 07:00 | Weekly report | One notification per account: collection value, change over the week, market effect, biggest rise and fall. Also sent to the account's Discord webhook. Each user can turn it off, or ask for it at once, on the Alerts page |
 
 Between two syncs, new cards enter the database lazily when someone adds them.
 
