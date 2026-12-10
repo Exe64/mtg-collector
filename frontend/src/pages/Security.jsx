@@ -6,7 +6,7 @@ const BOX = 'w-full rounded-md bg-slate-900 border border-edge px-3 py-2 text-sm
 
 // Changement de mot de passe (#64) : mot de passe actuel, plus un code si la double
 // authentification est active. Les autres appareils sont déconnectés par le serveur.
-function PasswordForm({ mfaEnabled }) {
+function PasswordForm({ mfaEnabled, onChanged }) {
   const empty = { current: '', next: '', confirm: '', code: '' };
   const [form, setForm] = useState(empty);
   const [busy, setBusy] = useState(false);
@@ -21,6 +21,7 @@ function PasswordForm({ mfaEnabled }) {
       await api('/auth/password', { method: 'POST', body: { currentPassword: form.current, newPassword: form.next, code: form.code } });
       setForm(empty);
       setStatus({ ok: true, text: 'Mot de passe modifié. Tes autres appareils devront se reconnecter.' });
+      onChanged?.(); // un code de secours a pu servir : le compteur affiché au-dessus se remet à jour
     } catch (err) {
       setStatus({ ok: false, text: err.message });
     } finally {
@@ -177,7 +178,7 @@ export default function Security() {
         </button>
       )}
 
-      {status && <PasswordForm mfaEnabled={status.enabled} />}
+      {status && <PasswordForm mfaEnabled={status.enabled} onChanged={load} />}
     </div>
   );
 }

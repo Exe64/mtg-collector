@@ -121,10 +121,12 @@ router.post('/login', authLimiter, async (req, res, next) => {
       }
     }
 
+    // null : le mot de passe a changé pendant la vérification, ce login valait pour l'ancien.
+    const issued = await issueRefreshToken(user.id, { passwordHash: user.password_hash });
+    if (!issued) return res.status(401).json({ error: 'Identifiants invalides' });
     await query('UPDATE users SET last_login = NOW() WHERE id = $1', [user.id]);
 
-    const { token, expiresAt } = await issueRefreshToken(user.id);
-    setRefreshCookie(res, token, expiresAt);
+    setRefreshCookie(res, issued.token, issued.expiresAt);
     res.json({ user: publicUser(user), accessToken: signAccessToken(user) });
   } catch (err) {
     next(err);

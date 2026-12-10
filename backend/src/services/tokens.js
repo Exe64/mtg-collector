@@ -1,7 +1,7 @@
 import jwt from 'jsonwebtoken';
 import crypto from 'node:crypto';
 
-import { query } from '../config/db.js';
+import { query, withTransaction } from '../config/db.js';
 
 const ACCESS_TTL = '30m';
 const REFRESH_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 jours
@@ -31,16 +31,32 @@ function hashToken(token) {
 }
 
 // Émet un token. familyId null → nouvelle lignée (login) ; sinon rotation dans la lignée.
-export async function issueRefreshToken(userId, familyId = null) {
+// L'émission tient un verrou partagé sur la ligne du compte : un changement de mot de passe
+// (qui verrouille cette ligne, puis révoque les sessions) passe entièrement avant ou entièrement
+// après, jamais au milieu. Renvoie null quand la révocation est passée avant :
+//  - passwordHash : l'empreinte que l'appelant vient de vérifier n'est plus celle du compte ;
+//  - rotatedId : le token présenté pour la rotation n'existe plus.
+export async function issueRefreshToken(userId, { familyId = null, passwordHash = null, rotatedId = null } = {}) {
   const token = crypto.randomBytes(48).toString('hex');
   const expiresAt = new Date(Date.now() + REFRESH_TTL_MS);
-  const { rows } = await query(
-    `INSERT INTO refresh_tokens (user_id, token_hash, expires_at, family_id)
-     VALUES ($1, $2, $3, COALESCE($4::uuid, gen_random_uuid()))
-     RETURNING family_id`,
-    [userId, hashToken(token), expiresAt, familyId],
-  );
-  return { token, expiresAt, familyId: rows[0].family_id };
+  return withTransaction(async (client) => {
+    const { rows: [account] } = await client.query('SELECT password_hash FROM users WHERE id = $1 FOR SHARE', [userId]);
+    if (!account || (passwordHash && account.password_hash !== passwordHash)) return null;
+    if (rotatedId) {
+      const { rowCount } = await client.query(
+        'UPDATE refresh_tokens SET used_at = COALESCE(used_at, now()) WHERE id = $1',
+        [rotatedId],
+      );
+      if (!rowCount) return null;
+    }
+    const { rows } = await client.query(
+      `INSERT INTO refresh_tokens (user_id, token_hash, expires_at, family_id)
+       VALUES ($1, $2, $3, COALESCE($4::uuid, gen_random_uuid()))
+       RETURNING family_id`,
+      [userId, hashToken(token), expiresAt, familyId],
+    );
+    return { token, expiresAt, familyId: rows[0].family_id };
+  });
 }
 
 /**
@@ -66,19 +82,15 @@ export async function rotateRefreshToken(presentedToken) {
     return null;
   }
 
-  if (rec.used_at) {
-    if (Date.now() - new Date(rec.used_at).getTime() <= graceMs) {
-      const fresh = await issueRefreshToken(rec.user_id, rec.family_id);
-      return { userId: rec.user_id, ...fresh };
-    }
+  if (rec.used_at && Date.now() - new Date(rec.used_at).getTime() > graceMs) {
     // Réutilisation hors grâce → vol présumé : on coupe toute la lignée.
     await query('DELETE FROM refresh_tokens WHERE family_id = $1', [rec.family_id]);
     return null;
   }
 
-  await query('UPDATE refresh_tokens SET used_at = now() WHERE id = $1', [rec.id]);
-  const fresh = await issueRefreshToken(rec.user_id, rec.family_id);
-  return { userId: rec.user_id, ...fresh };
+  // Token actif, ou déjà utilisé dans la fenêtre de grâce : successeur dans la même lignée.
+  const fresh = await issueRefreshToken(rec.user_id, { familyId: rec.family_id, rotatedId: rec.id });
+  return fresh && { userId: rec.user_id, ...fresh };
 }
 
 export async function revokeRefreshToken(presentedToken) {
