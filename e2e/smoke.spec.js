@@ -231,7 +231,8 @@ test('alertes : webhook Discord enregistré, puis retiré', async () => {
 });
 
 test('valeur : impact des mouvements selon la quantité, courbe sur tout l\'historique', async () => {
-  // 4 Lightning Bolt passés de 1,00 € à 1,50 € en 7 jours ; valeur relevée à 10 €, 20 € puis 25 €.
+  // 4 Lightning Bolt passés de 1,00 € à 1,50 € en 7 jours ; valeur relevée à 5 € puis 10 € deux jours
+  // de suite la même année, il y a plus d'un an, puis à 20 € il y a 30 jours et 25 € aujourd'hui.
   const [{ id: bolt }] = await sql('SELECT id FROM cards WHERE scryfall_id = $1', [CARDS.bolt]);
   const [{ quantity }] = await sql('SELECT quantity FROM collection_entries WHERE card_id = $1', [bolt]);
   await sql('UPDATE collection_entries SET quantity = 4 WHERE card_id = $1', [bolt]);
@@ -241,8 +242,12 @@ test('valeur : impact des mouvements selon la quantité, courbe sur tout l\'hist
   );
   await sql(
     `INSERT INTO collection_snapshots (user_id, total_value_eur, total_value_usd, card_count, unique_card_count, snapshot_date)
-     SELECT u.id, v.eur, 0, 4, 1, CURRENT_DATE - v.age
-     FROM users u, (VALUES (10.00, 400), (20.00, 30), (25.00, 0)) AS v(eur, age) WHERE u.email = $1`,
+     SELECT u.id, v.eur, 0, 4, 1, v.day
+     FROM users u,
+          -- loin d'un 1er janvier, pour que les deux premiers relevés tombent dans la même année
+          (SELECT CURRENT_DATE - 400 + CASE WHEN extract(doy FROM CURRENT_DATE - 400) <= 2 THEN 3 ELSE 0 END AS old) o,
+          LATERAL (VALUES (5.00, o.old - 1), (10.00, o.old), (20.00, CURRENT_DATE - 30), (25.00, CURRENT_DATE)) AS v(eur, day)
+     WHERE u.email = $1`,
     [EMAIL],
   );
 
@@ -260,14 +265,19 @@ test('valeur : impact des mouvements selon la quantité, courbe sur tout l\'hist
   await byUnit;
   await expect(rise).toContainText('4 exemplaires');
 
-  // Courbe : 90 jours par défaut (20 € puis 25 €), « Tout » remonte au premier relevé (10 €).
+  // Courbe : 90 jours par défaut (20 € puis 25 €), « Tout » remonte au premier relevé (5 €).
   await page.goto('/');
   const summary = page.getByText(/Dernière valeur/);
   await expect(summary).toContainText('+5.00 € (+25.0 %)');
   await expect(summary).toContainText('Min 20.00 € · Max 25.00 €');
   await page.getByRole('button', { name: 'Tout', exact: true }).click();
-  await expect(summary).toContainText('+15.00 € (+150.0 %)');
-  await expect(summary).toContainText('Min 10.00 € · Max 25.00 €');
+  await expect(summary).toContainText('+20.00 € (+400.0 %)');
+  await expect(summary).toContainText('Min 5.00 € · Max 25.00 €');
+  // Un point par année : la courbe ne garde que le dernier relevé de chaque année (10 €, puis 25 €),
+  // le résumé porte toujours sur toute la période.
+  await page.getByRole('button', { name: 'Année', exact: true }).click();
+  await expect(summary).toContainText('+20.00 € (+400.0 %)');
+  await expect(summary).toContainText('Min 5.00 € · Max 25.00 €');
 
   // Rapport à la demande : mêmes chiffres, dans les notifications de la page Alertes.
   await page.goto('/alerts');

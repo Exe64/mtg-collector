@@ -343,7 +343,8 @@ export default function Dashboard() {
         </div>
         {(() => {
           const MoveItem = ({ m }) => {
-            const up = Number(m.pct) >= 0;
+            // Sens lu sur la variation en euros : le pourcentage, arrondi, vaut 0 pour une petite baisse.
+            const up = Number(m.diff_eur) >= 0;
             return (
               <li className="flex items-center gap-2 py-1.5 text-sm">
                 {m.image_uri_small && <img loading="lazy" src={m.image_uri_small} alt="" className="w-7 rounded-sm" />}
@@ -414,7 +415,7 @@ export default function Dashboard() {
             </div>
           </div>
         </div>
-        <LineChart points={points} />
+        <LineChart points={points} all={snapshots.map((s) => ({ date: s.snapshot_date, value: s.total_value_eur }))} />
       </section>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">

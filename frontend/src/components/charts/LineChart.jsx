@@ -18,7 +18,9 @@ function buildCurve(pts, t = 0.18) {
   return d;
 }
 
-export default function LineChart({ points }) {
+// `all` : série complète quand `points` en est un échantillon (un point par semaine, par mois…).
+// Le résumé sous la courbe porte sur elle, pour couvrir toute la période affichée.
+export default function LineChart({ points, all = points }) {
   const svgRef = useRef(null);
   const [hover, setHover] = useState(null);
 
@@ -48,9 +50,10 @@ export default function LineChart({ points }) {
   const areaPath = `M ${coords[0][0].toFixed(2)},${height - pad} L ${coords[0][0].toFixed(2)},${coords[0][1].toFixed(2)}${curve} L ${coords[n - 1][0].toFixed(2)},${height - pad} Z`;
   const fmtDate = (d) => String(d).slice(0, 10);
   const last = values[n - 1];
-  // Variation entre le premier et le dernier point affichés ; pas de pourcentage depuis zéro.
-  const delta = last - values[0];
-  const deltaPct = values[0] > 0 ? (delta / values[0]) * 100 : null;
+  // Résumé de la période : du premier au dernier relevé ; pas de pourcentage depuis zéro.
+  const span = all.map((p) => Number(p.value) || 0);
+  const delta = span[span.length - 1] - span[0];
+  const deltaPct = span[0] > 0 ? (delta / span[0]) * 100 : null;
   const sign = delta > 0 ? '+' : delta < 0 ? '−' : '';
 
   function handleMove(e) {
@@ -131,14 +134,14 @@ export default function LineChart({ points }) {
       </svg>
       <div className="text-center text-xs text-slate-400 mt-1">
         Dernière valeur : <span className="text-emerald-400 font-semibold">{last.toFixed(2)} €</span>
-        {n > 1 && (
+        {span.length > 1 && (
           <>
             {' '}· Sur la période :{' '}
             <span className={`font-semibold ${delta >= 0 ? 'text-gain-400' : 'text-rose-400'}`}>
               {delta >= 0 ? '▲' : '▼'} {sign}{Math.abs(delta).toFixed(2)} €
               {deltaPct != null && ` (${sign}${Math.abs(deltaPct).toFixed(1)} %)`}
             </span>
-            {' '}· Min {min.toFixed(2)} € · Max {max.toFixed(2)} €
+            {' '}· Min {Math.min(...span).toFixed(2)} € · Max {Math.max(...span).toFixed(2)} €
           </>
         )}
       </div>

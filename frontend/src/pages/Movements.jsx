@@ -10,7 +10,8 @@ const SORTS = [['impact', 'Impact total'], ['unit', 'Prix unitaire']];
 const signed = (v) => `${Number(v) > 0 ? '+' : Number(v) < 0 ? '−' : ''}${Math.abs(Number(v)).toFixed(2).replace('.', ',')} €`;
 
 function MoveItem({ m, onOpen }) {
-  const up = Number(m.pct) >= 0;
+  // Sens lu sur la variation en euros : le pourcentage, arrondi, vaut 0 pour une petite baisse.
+  const up = Number(m.diff_eur) >= 0;
   const qty = Number(m.quantity) || 1;
   return (
     <li className="flex items-center gap-2 py-1.5 text-sm">

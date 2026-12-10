@@ -87,7 +87,8 @@ function WeeklyReport({ onSent }) {
   const [status, setStatus] = useState(null);
 
   useEffect(() => {
-    api('/alerts/report').then((d) => setEnabled(d.enabled)).catch(() => {});
+    api('/alerts/report').then((d) => setEnabled(d.enabled))
+      .catch((err) => setStatus({ ok: false, text: `Réglage illisible pour le moment : ${err.message}` }));
   }, []);
 
   async function run(action) {
@@ -181,7 +182,8 @@ function AlertRow({ a, onOpen, onRearm, onRemove }) {
         ) : (
           <span className="text-xs text-slate-400 whitespace-nowrap">déclenchée{a.triggered_at ? ` le ${fmtDate(a.triggered_at)}` : ''}</span>
         )}
-        {!a.active && <button type="button" onClick={() => rearm()} className="btn-outline">Réarmer</button>}
+        {/* Pendant la saisie d'un seuil, seul « Enregistrer le seuil » réarme : pas de seuil tapé puis perdu. */}
+        {!a.active && draft == null && <button type="button" onClick={() => rearm()} className="btn-outline">Réarmer</button>}
         {draft == null && (
           <button type="button" onClick={() => setDraft(Number(a.threshold_eur).toFixed(2))} className="text-xs text-indigo-300 hover:text-indigo-200 px-1">
             Modifier le seuil
@@ -242,14 +244,21 @@ export default function Alerts() {
   }, []);
 
   useEffect(() => { load(); }, [load]);
-  // Après un envoi à la demande : seule la liste des notifications est relue, déjà lue puisqu'affichée.
-  const reloadNotifs = () => api('/alerts/notifications')
+  // Seule la liste des notifications est relue, et marquée lue puisqu'affichée : après un envoi
+  // à la demande, et au retour sur l'onglet (la pastille de la barre s'éteint sur cette page).
+  const reloadNotifs = useCallback(() => api('/alerts/notifications')
     .then((n) => { setNotifs(n.notifications || []); return api('/alerts/notifications/read', { method: 'POST' }); })
-    .catch(() => {});
+    .catch(() => {}), []);
+  useEffect(() => {
+    const onReturn = () => { if (document.visibilityState === 'visible') reloadNotifs(); };
+    document.addEventListener('visibilitychange', onReturn);
+    return () => document.removeEventListener('visibilitychange', onReturn);
+  }, [reloadNotifs]);
 
+  // Retirée sur place : recharger la page fermerait un seuil en cours de saisie sur une autre ligne.
   async function remove(id) {
     await api(`/alerts/${id}`, { method: 'DELETE' });
-    load();
+    setAlerts((list) => list.filter((a) => a.id !== id));
   }
   // Réarme (avec un nouveau seuil s'il est donné) ; la ligne est mise à jour sur place.
   async function rearm(id, threshold) {
@@ -269,7 +278,7 @@ export default function Alerts() {
       <section className="bg-slate-800/50 border border-white/[0.06] rounded-xl p-4">
         <h2 className="text-sm font-semibold text-slate-300 mb-2">Notifications récentes</h2>
         {notifs.length === 0 ? (
-          <p className="text-xs text-slate-500">Aucune notification. Les alertes déclenchées apparaîtront ici.</p>
+          !error && <p className="text-xs text-slate-500">Aucune notification. Les alertes déclenchées apparaîtront ici.</p>
         ) : (
           <ul className="divide-y divide-slate-800">
             {notifs.map((n) => (
@@ -290,7 +299,7 @@ export default function Alerts() {
       <section className="bg-slate-800/50 border border-white/[0.06] rounded-xl p-4">
         <h2 className="text-sm font-semibold text-slate-300 mb-2">Alertes définies</h2>
         {alerts.length === 0 ? (
-          <p className="text-xs text-slate-500">
+          !error && <p className="text-xs text-slate-500">
             Aucune alerte. Ouvre une carte et clique sur « 🔔 Alerte prix » pour en créer une.
           </p>
         ) : (
