@@ -189,7 +189,10 @@ export async function getStats(userId) {
               COALESCE(SUM(e.acquired_price * e.quantity), 0)::numeric(14,2) AS acquired_total,
               COALESCE(SUM(((${UNIT_EUR}) * e.quantity)) FILTER (WHERE e.acquired_price IS NOT NULL), 0)::numeric(14,2) AS market_priced,
               COUNT(*) FILTER (WHERE e.acquired_price IS NOT NULL)::int  AS priced_count,
-              MAX(c.updated_at)                                          AS prices_updated_at
+              -- Fraîcheur des prix : dernier job réussi qui les rafraîchit (#64). MAX(updated_at)
+              -- bougeait dès qu'une seule carte était relue chez Scryfall ; gardé en repli.
+              COALESCE((SELECT MAX(last_ok_at) FROM job_status WHERE name IN ('price-job', 'sync-bulk')),
+                       MAX(c.updated_at))                                AS prices_updated_at
        FROM collection_entries e JOIN cards c ON c.id = e.card_id
        WHERE e.user_id = $1`,
       [userId],

@@ -12,16 +12,22 @@ function Dot({ ok }) {
 }
 
 function JobLine({ label, job, runningLabel, staleCards = false }) {
-  let state = <span className="text-slate-500">jamais lancé ici</span>;
+  // Dernière réussite et dernier échec viennent de la base : ils survivent aux redémarrages (#64).
+  let state = <span className="text-slate-500">jamais lancé</span>;
   if (job?.running) state = <span className="text-gold-300">⏳ {runningLabel} (depuis {fmtDate(job.startedAt)})</span>;
-  else if (job?.finishedAt) {
+  else if (job?.lastFailAt && (!job.lastOkAt || new Date(job.lastFailAt) > new Date(job.lastOkAt))) {
+    state = (
+      <span className="text-rose-400 text-right">
+        ✗ échec {fmtDate(job.lastFailAt)} : {job.error}
+        {job.lastOkAt && <span className="text-slate-400"> · dernière réussite {fmtDate(job.lastOkAt)}</span>}
+      </span>
+    );
+  } else if (job?.lastOkAt) {
     // Job de prix : cartes dont le prix n'a pas pu être rafraîchi (lot Scryfall en échec) ou
     // que Scryfall ne connaît plus — leur prix affiché date du passage précédent.
     // Réservé au job de prix : d'autres jobs renvoient aussi un `failed`, qui n'y compte pas des cartes.
     const stale = staleCards ? (job.info?.failed || 0) + (job.info?.notFound || 0) : 0;
-    state = job.ok
-      ? <span className="text-emerald-400">✓ terminé {fmtDate(job.finishedAt)}{stale > 0 && <span className="text-gold-300"> · {stale} carte(s) non mise(s) à jour</span>}</span>
-      : <span className="text-rose-400">✗ échec : {job.error}</span>;
+    state = <span className="text-emerald-400">✓ terminé {fmtDate(job.lastOkAt)}{stale > 0 && <span className="text-gold-300"> · {stale} carte(s) non mise(s) à jour</span>}</span>;
   }
   return <div className="flex justify-between gap-2 text-xs"><span className="text-slate-400">{label}</span>{state}</div>;
 }

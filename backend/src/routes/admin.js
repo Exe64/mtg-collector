@@ -7,7 +7,7 @@ import { redis } from '../config/redis.js';
 import { APP_VERSION } from '../config/version.js';
 import { requireAuth, requireAdmin } from '../middleware/auth.js';
 import { getSettings, updateSettings } from '../services/settings.js';
-import { jobState, startJob } from '../services/jobRunner.js';
+import { jobHistory, startJob } from '../services/jobRunner.js';
 import { flushScryfallCache } from '../services/cache.js';
 import { applyPriceSchedule, runDailyJob } from '../services/dailyJob.js';
 import { syncBulk, syncFrenchNames } from '../services/bulkData.js';
@@ -52,10 +52,9 @@ router.get('/status', async (req, res, next) => {
     let redisUp = false;
     try { redisUp = (await redis.ping()) === 'PONG'; } catch { redisUp = false; }
 
-    const [counts, lastBulk, lastPrice, backup, settings] = await Promise.all([
+    const [counts, jobs, backup, settings] = await Promise.all([
       query('SELECT (SELECT count(*) FROM cards)::int AS cards, (SELECT count(*) FROM sets)::int AS sets'),
-      query('SELECT max(updated_at) AS at FROM cards'),
-      query('SELECT max(snapshot_date) AS at FROM collection_snapshots'),
+      jobHistory(),
       lastBackup(),
       getSettings(),
     ]);
@@ -66,11 +65,13 @@ router.get('/status', async (req, res, next) => {
       data: {
         cards: counts.rows[0].cards,
         sets: counts.rows[0].sets,
-        lastBulkSync: lastBulk.rows[0].at,
-        lastPriceJob: lastPrice.rows[0].at,
+        // Dernier passage réussi de chaque job (#64) : `max(updated_at)` de `cards` était réécrit
+        // par le job de prix et ne disait rien du sync bulk. null tant qu'aucun passage n'est enregistré.
+        lastBulkSync: jobs['sync-bulk']?.lastOkAt ?? null,
+        lastPriceJob: jobs['price-job']?.lastOkAt ?? null,
       },
       backup,
-      jobs: jobState(),
+      jobs,
       settings,
     });
   } catch (err) {

@@ -138,6 +138,8 @@ Chaque ligne porte `quantity`, `target_eur` et `target_reached` (prix courant �
 | PUT | `/api/alerts/discord` | `{ url \| null }` | `204` ; `400` hors `https://discord.com/api/webhooks/…` |
 | POST | `/api/alerts/discord/test` | — | `204` ; `400` sans webhook ; `502` si Discord refuse |
 
+Un job planifié ou lancé depuis l'Administration qui échoue crée une notification `job_failed` pour chaque administrateur (relayée vers son webhook Discord), une seule fois par série d'échecs. Au démarrage, un job de prix dont le dernier lancement date de plus d'une période est relancé une fois.
+
 Les alertes sont évaluées par le job quotidien après la MAJ des prix : seuil franchi → notification + alerte désactivée (one-shot, réarmable). Les notifications créées partent aussi vers le webhook Discord du compte, s'il en a un : un message par compte et par job. Le sync de prix couvre collection ∪ wishlist ∪ alertes actives.
 
 ## Export
@@ -151,7 +153,7 @@ Les alertes sont évaluées par le job quotidien après la MAJ des prix : seuil 
 ## Administration (admin)
 | Méthode | Route | Corps | Réponse |
 |---|---|---|---|
-| GET | `/api/admin/status` | — | `{ version, health, data, backup, jobs, settings }` |
+| GET | `/api/admin/status` | — | `{ version, health, data, backup, jobs, settings }` — `jobs[<nom>]` : `{ running, startedAt, lastOkAt, info, lastFailAt, error }`, lu en base (table `job_status`) donc conservé après un redémarrage ; `data.lastBulkSync` et `data.lastPriceJob` : dernière réussite du job correspondant, `null` si aucune n'est enregistrée |
 | GET | `/api/admin/updates` | — | `{ current, latest: { tag, version, name, notes, url, publishedAt } \| null, checkedAt, updateAvailable, error? }` (cache Redis) |
 | POST | `/api/admin/updates/check` | — | idem, vérification forcée auprès de GitHub (limite 10/h) |
 | POST | `/api/admin/updates/apply` | — | `202 { requested, requestedAt, from, to }` / `409` (aucune mise à jour, demande en attente ou en cours) / `503` (agent non installé) — voir [doc/updating.md](../doc/updating.md) |

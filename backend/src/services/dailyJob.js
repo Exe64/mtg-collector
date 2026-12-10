@@ -7,7 +7,7 @@ import { syncBulk, syncFrenchNames } from './bulkData.js';
 import { runSnapshots } from './snapshots.js';
 import { evaluateAlerts } from './alerts.js';
 import { getSettings } from './settings.js';
-import { startJob } from './jobRunner.js';
+import { startJob, lastStartedAt } from './jobRunner.js';
 import { refreshCommanderCache } from './edhrec.js';
 import { checkForUpdates } from './updates.js';
 
@@ -56,11 +56,25 @@ export function applyPriceSchedule(hours) {
   logger.info(`job prix planifié toutes les ${clampHours(hours)}h (UTC)`);
 }
 
+/**
+ * Passage manqué pendant un arrêt (#64) : si le dernier lancement enregistré du job de prix
+ * date de plus d'une période, il est relancé une fois. Un seul essai par démarrage (pas de
+ * boucle si Scryfall est en panne) ; rien sans lancement enregistré (première installation).
+ * Renvoie true si le job a été relancé.
+ */
+export async function catchUpPriceJob(hours) {
+  const last = await lastStartedAt('price-job');
+  if (!last || Date.now() - new Date(last).getTime() <= clampHours(hours) * 3600 * 1000) return false;
+  logger.info({ last }, 'job prix en retard : rattrapage au démarrage');
+  return startJob('price-job', runDailyJob);
+}
+
 /** Planifie les jobs au boot : prix (périodicité réglable) + bulk-data hebdo (dim. 04:00 UTC). */
 export async function scheduleDailyJob() {
   let hours = 12;
   try { hours = (await getSettings()).price_job_hours; } catch { /* défauts */ }
   applyPriceSchedule(hours);
+  await catchUpPriceJob(hours).catch((err) => logger.warn({ err: err.message }, 'rattrapage du job prix : non vérifié'));
 
   cron.schedule('0 4 * * 0', () => {
     const started = startJob('sync-bulk', async () => {
