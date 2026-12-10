@@ -13,14 +13,6 @@ Backlog consolidé : plans nommés d'après leur issue GitHub (voir `doc/roadmap
 
 ## À faire
 
-### [Issue: #65] Valeur : mouvements pondérés, alertes réarmables, courbe et rapport hebdomadaire [PRIORITÉ: MOYENNE] [Complexité: M] 🟢
-
-Plan : [`65-valeur-mouvements-alertes-rapport.md`](65-valeur-mouvements-alertes-rapport.md)
-
-Mouvements pondérés par la quantité et « effet marché », alertes réarmables à seuil modifiable, période « Tout » et variation sur la courbe, rapport hebdomadaire dans la cloche et sur Discord.
-
----
-
 ### [Issue: #66] Decks : versions, coût des manquantes, statistiques de mana et mulligan [PRIORITÉ: MOYENNE] [Complexité: M] 🟢
 
 Plan : [`66-decks-versions-manquantes-stats.md`](66-decks-versions-manquantes-stats.md)
@@ -40,6 +32,8 @@ Confirmations dans la fenêtre de l'application, icônes Lucide à la place des 
 
 ## Fait
 
+- **[Issue: #65] `#65` — Valeur : mouvements pondérés, alertes réarmables, courbe et rapport hebdomadaire** (2026-12-10) 🔵 — Mouvements : nombre d'exemplaires et impact total par carte, tri par impact ou par prix unitaire, effet marché sur la période ; alertes : réarmement, seuil modifiable sur place, écart restant, pastille éteinte dès la lecture ; courbe de valeur sur tout l'historique, avec variation, minimum et maximum de la période ; rapport hebdomadaire le lundi dans les notifications et sur Discord, coupé d'un interrupteur ou demandé sur-le-champ.
+  [`65-valeur-mouvements-alertes-rapport.md`](done/65-valeur-mouvements-alertes-rapport.md)
 - **[Issue: #64] `#64` — Exploitation : suivi des jobs, mot de passe, test de restauration, CI sur la pile complète** (2026-12-10) 🔵 — Résultat de chaque job gardé en base et affiché dans l'Administration, alerte aux administrateurs (cloche et Discord) au premier échec, job de prix en retard relancé au démarrage ; changement de mot de passe sur la page Sécurité, autres appareils déconnectés, commande de secours ; test de restauration strict, comparé à la production, à planifier chaque semaine, résultat et ancienneté des sauvegardes signalés dans l'Administration ; CI qui construit les deux images et vérifie la pile à travers nginx, comme l'agent de mise à jour ; code de double authentification de la tranche voisine de nouveau accepté.
   [`64-exploitation-jobs-sauvegardes-ci.md`](done/64-exploitation-jobs-sauvegardes-ci.md)
 - **[Issue: #63] `#63` — Corrections d'inventaire et de prix** (2026-12-10) 🔵 — Bouton − qui retire sur la variante réellement possédée (liste de choix s'il y en a plusieurs) ; import : confirmation avant « Remplacer », fichiers jusqu'à 5 Mo, aperçus hors limite de requêtes ; ajout et suppression écrits avec leur ligne de journal ; alertes et prix cibles sur la cote foil des impressions foil uniquement ; appels Scryfall avec délai maximal et nouvelles tentatives, lot en échec écarté et compté ; groupes de collection chargés en entier à la demande ; même pourcentage de complétion sur la tuile et le détail d'une extension.
