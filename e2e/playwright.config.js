@@ -36,6 +36,8 @@ export default defineConfig({
         COOKIE_SECURE: 'false',
         TRUST_PROXY: '0',
         NODE_ENV: 'test',
+        // Les parcours rechargent la page des dizaines de fois par minute : au-delà du plafond de 300 requêtes.
+        GLOBAL_RATE_LIMIT: '5000',
       },
     },
     {

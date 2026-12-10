@@ -219,9 +219,11 @@ export default function Alerts() {
   const [alerts, setAlerts] = useState([]);
   const [notifs, setNotifs] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
 
   const load = useCallback(async () => {
     setLoading(true);
+    setError(null);
     try {
       const [a, n] = await Promise.all([
         api('/alerts'),
@@ -231,6 +233,9 @@ export default function Alerts() {
       setNotifs(n.notifications || []);
       // Ouvrir la page = prendre connaissance des notifications
       if ((n.unread || 0) > 0) api('/alerts/notifications/read', { method: 'POST' }).catch(() => {});
+    } catch (err) {
+      // Une liste vide passerait pour « aucune alerte » : on dit que la lecture a échoué.
+      setError(err.message);
     } finally {
       setLoading(false);
     }
@@ -259,6 +264,7 @@ export default function Alerts() {
   return (
     <div className="space-y-5">
       <h1 className="page-title">Alertes de prix</h1>
+      {error && <p role="alert" className="text-sm text-rose-400">Alertes et notifications illisibles pour le moment : {error}</p>}
 
       <section className="bg-slate-800/50 border border-white/[0.06] rounded-xl p-4">
         <h2 className="text-sm font-semibold text-slate-300 mb-2">Notifications récentes</h2>

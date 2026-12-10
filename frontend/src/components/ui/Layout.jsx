@@ -1,4 +1,4 @@
-import { useState, useEffect, Suspense } from 'react';
+import { useState, useEffect, useRef, Suspense } from 'react';
 import { Outlet, NavLink, useLocation } from 'react-router-dom';
 import {
   LayoutDashboard, Boxes, PlusCircle, Library, Star, Download, Users,
@@ -56,12 +56,21 @@ export default function Layout() {
   const sheet = [...primaryNav.filter((it) => it.sheet), ...tools];
   const inSheet = sheet.some((t) => t.to === location.pathname);
 
-  // Pastille relue à chaque changement de page. La page Alertes marque tout comme lu en
-  // s'ouvrant : la pastille s'éteint aussitôt, sans attendre un rechargement.
+  // Pastille lue à l'ouverture, puis à chaque retour sur l'onglet : les notifications naissent du
+  // job de prix, pas de la navigation. La page Alertes marque tout comme lu en s'ouvrant : la
+  // pastille s'éteint avec elle, même si la réponse du serveur arrive après.
+  const onAlerts = useRef(false);
+  onAlerts.current = location.pathname === '/alerts';
   useEffect(() => {
-    if (location.pathname === '/alerts') { setUnread(0); return; }
-    api('/alerts/notifications').then((d) => setUnread(d.unread || 0)).catch(() => {});
-  }, [location.pathname]);
+    const refresh = () => {
+      if (document.visibilityState !== 'visible') return;
+      api('/alerts/notifications').then((d) => setUnread(onAlerts.current ? 0 : d.unread || 0)).catch(() => {});
+    };
+    refresh();
+    document.addEventListener('visibilitychange', refresh);
+    return () => document.removeEventListener('visibilitychange', refresh);
+  }, []);
+  useEffect(() => { if (location.pathname === '/alerts') setUnread(0); }, [location.pathname]);
 
   // Admins : pastille « mise à jour disponible » (statut mis en cache côté serveur)
   const [updateAvailable, setUpdateAvailable] = useState(false);

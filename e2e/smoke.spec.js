@@ -1,5 +1,18 @@
+import { createRequire } from 'node:module';
 import { test, expect } from '@playwright/test';
 import { CARDS } from './global-setup.js';
+
+// Accès direct à la base de test, pour poser ce que seul le job de prix écrit (historique, relevés, alerte déclenchée).
+const { Client } = createRequire(new URL('../backend/package.json', import.meta.url))('pg');
+async function sql(text, params = []) {
+  const db = new Client({ connectionString: process.env.E2E_DATABASE_URL });
+  await db.connect();
+  try {
+    return (await db.query(text, params)).rows;
+  } finally {
+    await db.end();
+  }
+}
 
 // Parcours principaux, enchaînés sur une même session : compte, collection, deck.
 test.describe.configure({ mode: 'serial' });
@@ -199,20 +212,137 @@ test('wishlist : manquantes du deck, quantité, prix cible, liste à copier', as
 
 test('alertes : webhook Discord enregistré, puis retiré', async () => {
   await page.goto('/alerts');
-  const field = page.getByLabel('Adresse du webhook');
+  // La page porte deux blocs à message d'état (rapport hebdomadaire, Discord) : on reste dans le second.
+  const discord = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Discord' }) });
+  const field = discord.getByLabel('Adresse du webhook');
   await field.fill('https://example.com/api/webhooks/1/x');
-  await page.getByRole('button', { name: 'Enregistrer' }).click();
-  await expect(page.getByRole('status')).toHaveText(/Adresse de webhook Discord attendue/);
+  await discord.getByRole('button', { name: 'Enregistrer' }).click();
+  await expect(discord.getByRole('status')).toHaveText(/Adresse de webhook Discord attendue/);
 
   await field.fill('https://discord.com/api/webhooks/123456789/abc-DEF_123');
-  await page.getByRole('button', { name: 'Enregistrer' }).click();
-  await expect(page.getByRole('status')).toHaveText('Webhook enregistré.');
-  await expect(page.getByRole('button', { name: 'Envoyer un test' })).toBeVisible();
+  await discord.getByRole('button', { name: 'Enregistrer' }).click();
+  await expect(discord.getByRole('status')).toHaveText('Webhook enregistré.');
+  await expect(discord.getByRole('button', { name: 'Envoyer un test' })).toBeVisible();
 
   await page.reload();
-  await page.getByRole('button', { name: 'Retirer' }).click();
-  await expect(page.getByRole('status')).toHaveText('Webhook retiré.');
-  await expect(page.getByRole('button', { name: 'Envoyer un test' })).toHaveCount(0);
+  await discord.getByRole('button', { name: 'Retirer' }).click();
+  await expect(discord.getByRole('status')).toHaveText('Webhook retiré.');
+  await expect(discord.getByRole('button', { name: 'Envoyer un test' })).toHaveCount(0);
+});
+
+test('valeur : impact des mouvements selon la quantité, courbe sur tout l\'historique', async () => {
+  // 4 Lightning Bolt passés de 1,00 € à 1,50 € en 7 jours ; valeur relevée à 10 €, 20 € puis 25 €.
+  const [{ id: bolt }] = await sql('SELECT id FROM cards WHERE scryfall_id = $1', [CARDS.bolt]);
+  const [{ quantity }] = await sql('SELECT quantity FROM collection_entries WHERE card_id = $1', [bolt]);
+  await sql('UPDATE collection_entries SET quantity = 4 WHERE card_id = $1', [bolt]);
+  await sql(
+    'INSERT INTO card_price_history (card_id, snapshot_date, eur) VALUES ($1, CURRENT_DATE - 7, 1.00), ($1, CURRENT_DATE, 1.50)',
+    [bolt],
+  );
+  await sql(
+    `INSERT INTO collection_snapshots (user_id, total_value_eur, total_value_usd, card_count, unique_card_count, snapshot_date)
+     SELECT u.id, v.eur, 0, 4, 1, CURRENT_DATE - v.age
+     FROM users u, (VALUES (10.00, 400), (20.00, 30), (25.00, 0)) AS v(eur, age) WHERE u.email = $1`,
+    [EMAIL],
+  );
+
+  await page.goto('/movements');
+  await page.getByRole('button', { name: '7 j' }).click();
+  const effect = page.getByText(/Effet marché sur 7 jours/).locator('..');
+  await expect(effect).toContainText('+2,00 €');
+  await expect(effect).toContainText('1 carte dont le prix a bougé');
+  const rise = page.getByRole('listitem').filter({ hasText: 'Lightning Bolt' }).first();
+  await expect(rise).toContainText('4 exemplaires');
+  await expect(rise).toContainText('+2,00 €');
+  await expect(rise).toContainText('+0,50 € l\'unité');
+  const byUnit = page.waitForRequest(/price-movers.*sort=unit/);
+  await page.getByRole('button', { name: 'Prix unitaire' }).click();
+  await byUnit;
+  await expect(rise).toContainText('4 exemplaires');
+
+  // Courbe : 90 jours par défaut (20 € puis 25 €), « Tout » remonte au premier relevé (10 €).
+  await page.goto('/');
+  const summary = page.getByText(/Dernière valeur/);
+  await expect(summary).toContainText('+5.00 € (+25.0 %)');
+  await expect(summary).toContainText('Min 20.00 € · Max 25.00 €');
+  await page.getByRole('button', { name: 'Tout', exact: true }).click();
+  await expect(summary).toContainText('+15.00 € (+150.0 %)');
+  await expect(summary).toContainText('Min 10.00 € · Max 25.00 €');
+
+  // Rapport à la demande : mêmes chiffres, dans les notifications de la page Alertes.
+  await page.goto('/alerts');
+  const weekly = page.getByRole('switch', { name: 'Recevoir le rapport hebdomadaire' });
+  await expect(weekly).toBeChecked();
+  await page.getByRole('button', { name: 'Recevoir le rapport maintenant' }).click();
+  await expect(page.getByText(/Rapport envoyé/)).toBeVisible();
+  const report = page.getByRole('listitem').filter({ hasText: 'Rapport de la semaine' });
+  await expect(report).toContainText('collection à 25,00 € (+5,00 €, +25,0 % depuis le');
+  await expect(report).toContainText('Effet marché sur 7 jours : +2,00 € (1 carte). Plus forte hausse : Lightning Bolt ×4 (+2,00 €).');
+  await weekly.click();
+  await expect(page.getByText('Rapport hebdomadaire coupé.')).toBeVisible();
+  await page.reload();
+  await expect(weekly).toBeEnabled(); // réglage relu du serveur, pas simplement absent
+  await expect(weekly).not.toBeChecked();
+
+  await sql('UPDATE collection_entries SET quantity = $2 WHERE card_id = $1', [bolt, quantity]);
+});
+
+test('alertes : pastille éteinte dès la lecture, alerte réarmée, seuil modifié sur place', async () => {
+  // Ce que laisse le job de prix quand une alerte se déclenche : alerte désactivée, notification non lue.
+  await sql(
+    `INSERT INTO price_alerts (user_id, card_id, direction, threshold_eur, active, triggered_at)
+     SELECT u.id, c.id, 'below', 2.00, FALSE, NOW() FROM users u, cards c WHERE u.email = $1 AND c.scryfall_id = $2`,
+    [EMAIL, CARDS.bolt],
+  );
+  await sql(
+    `INSERT INTO notifications (user_id, card_id, type, message)
+     SELECT u.id, c.id, 'price_alert', 'Lightning Bolt est descendue à 1.50 € (seuil 2.00 €)'
+     FROM users u, cards c WHERE u.email = $1 AND c.scryfall_id = $2`,
+    [EMAIL, CARDS.bolt],
+  );
+
+  await page.goto('/');
+  const tools = page.getByRole('button', { name: /^Outils/ });
+  await expect(tools).toHaveText(/Outils\s*1/);
+  await tools.click();
+  await page.getByRole('link', { name: 'Alertes' }).click();
+  await expect(page.getByText('Lightning Bolt est descendue à 1.50 €')).toBeVisible();
+  await expect(tools).toHaveText('Outils');
+  // Sans recharger la page : la pastille reste éteinte en changeant d'écran.
+  await page.getByRole('link', { name: 'Mouvements' }).click();
+  await expect(page.getByRole('heading', { name: 'Mouvements de prix' })).toBeVisible();
+  await expect(tools).toHaveText('Outils');
+
+  // Arrivée directe sur la page Alertes avec une notification non lue : la pastille ne s'allume pas,
+  // même si le compteur du serveur arrive après l'ouverture de la page.
+  await sql(
+    "INSERT INTO notifications (user_id, type, message) SELECT id, 'price_alert', 'Seconde notification' FROM users WHERE email = $1",
+    [EMAIL],
+  );
+  await page.goto('/alerts');
+  await expect(page.getByText('Seconde notification')).toBeVisible();
+  await expect(tools).toHaveText('Outils');
+  await page.getByRole('link', { name: 'Mouvements' }).click();
+  await expect(page.getByRole('heading', { name: 'Mouvements de prix' })).toBeVisible();
+  await expect(tools).toHaveText('Outils');
+
+  await page.goto('/alerts');
+  const row = page.getByRole('listitem').filter({ hasText: 'Prix sous' });
+  await expect(row).toContainText('déclenchée le');
+  await row.getByRole('button', { name: 'Réarmer' }).click();
+  await expect(row).toContainText('active');
+  await expect(row).toContainText('seuil franchi');
+  await expect(row.getByRole('button', { name: 'Réarmer' })).toHaveCount(0);
+
+  await row.getByRole('button', { name: 'Modifier le seuil' }).click();
+  const field = row.getByLabel('Nouveau seuil de Lightning Bolt, en euros');
+  await field.fill('1,00');
+  await row.getByRole('button', { name: 'Enregistrer le seuil' }).click();
+  await expect(row).toContainText('Prix sous 1,00 €');
+  await expect(row).toContainText('doit baisser encore de 0,50 €');
+  await page.reload();
+  await expect(row).toContainText('Prix sous 1,00 €');
+  await expect(row).toContainText('active');
 });
 
 test('sécurité : changement de mot de passe, la session en cours continue', async () => {
@@ -243,7 +373,7 @@ test('administration : état des jobs et des sauvegardes lisible sans aucun pass
   await expect(page.getByRole('heading', { name: 'Administration' })).toBeVisible();
   const row = (label) => page.getByText(label, { exact: true }).locator('..');
   // Base de test vierge de tout passage : chaque job, et le test de restauration, disent « jamais lancé ».
-  for (const label of ['Sync bulk-data', 'Sync noms FR', 'MAJ des prix', 'Cache commandants', 'Dernier test de restauration']) {
+  for (const label of ['Sync bulk-data', 'Sync noms FR', 'MAJ des prix', 'Cache commandants', 'Rapport hebdomadaire', 'Dernier test de restauration']) {
     await expect(row(label)).toContainText('jamais lancé');
   }
   await expect(row('Dernier sync bulk')).toContainText('—');

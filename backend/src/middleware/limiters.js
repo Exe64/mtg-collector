@@ -8,8 +8,9 @@ const opts = (windowMs, max) => ({
   message: { error: 'Trop de requêtes, réessayez plus tard' },
 });
 
-// Garde-fou global anti-flood sur toute l'API (par IP).
-export const globalLimiter = rateLimit(opts(60 * 1000, 300));
+// Garde-fou global anti-flood sur toute l'API (par IP). GLOBAL_RATE_LIMIT ne sert qu'aux parcours
+// de bout en bout, qui enchaînent en une minute plus de chargements de page qu'un utilisateur.
+export const globalLimiter = rateLimit(opts(60 * 1000, Number(process.env.GLOBAL_RATE_LIMIT) || 300));
 
 // Proxy Scryfall (recherche + autocomplétion) : protège la clé/IP Scryfall.
 export const searchLimiter = rateLimit(opts(60 * 1000, 90));
