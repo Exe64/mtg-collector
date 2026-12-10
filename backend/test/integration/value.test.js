@@ -114,4 +114,19 @@ test('intégration valeur : mouvements, alertes, courbe, rapport', { skip: RUN ?
     assert.equal(foreign.status, 404);
     assert.equal(Number((await alert()).threshold_eur), 1);
   });
+
+  await t.test('courbe : 90 jours par défaut, 365 au plus, « all » rend tout l\'historique', async () => {
+    await pool.query(
+      `INSERT INTO collection_snapshots (user_id, total_value_eur, total_value_usd, card_count, unique_card_count, snapshot_date)
+       SELECT $1, 100 + g, 0, 10, 5, CURRENT_DATE - g FROM unnest(ARRAY[0, 7, 30, 200, 400, 900]) AS g`,
+      [userId],
+    );
+    const count = async (query) => (await as('get', `/api/collection/snapshots${query}`)).body.snapshots.length;
+    assert.deepEqual(
+      [await count(''), await count('?days=30'), await count('?days=5000'), await count('?days=all'), await count('?days=nimporte')],
+      [3, 3, 4, 6, 3],
+    );
+    const all = (await as('get', '/api/collection/snapshots?days=all')).body.snapshots;
+    assert.deepEqual([Number(all[0].total_value_eur), Number(all.at(-1).total_value_eur)], [1000, 100]);
+  });
 });

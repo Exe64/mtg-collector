@@ -52,7 +52,7 @@ MFA : TOTP (RFC 6238, ±30 s), opt-in par utilisateur ; un code de secours conso
 | GET | `/api/collection` | `q, set, color, colorKey, type, rarity, condition, finish, language, location, cmc, cmcMin, cmcMax, sort, order, page, pageSize` — `color=W` : identité contenant du blanc ; `colorKey=W\|U\|B\|R\|G\|M\|C` : clé exacte d'un groupe `by=color` (mono-blanc, multicolore, incolore) | `{ entries[], total, page, pageSize, stats }` |
 | GET | `/api/collection/groups` | `by=set\|color\|rarity\|location` + mêmes filtres | `{ by, groups[], stats }` |
 | GET | `/api/collection/stats` | — | `{ pricesUpdatedAt, totalValue, cardCount, uniqueCardCount, setCount, profitability, topCards[], colorBreakdown, rarityBreakdown, conditionBreakdown, typeBreakdown, valueBreakdown }` |
-| GET | `/api/collection/snapshots` | `days?` | `{ snapshots[] }` |
+| GET | `/api/collection/snapshots` | `days?=90` (365 au plus) ou `days=all` | `{ snapshots[] }` (un relevé par jour ; `all` : tout l'historique) |
 | GET | `/api/collection/set-snapshots` | `set, days?` | `{ snapshots[] }` (courbe de valeur d'une édition) |
 | GET | `/api/collection/price-movers` | `days?=7, threshold?=20, limit?=10, sort?=unit\|impact` | `{ marketEffect: { eur, gains, losses, cards }, gainers[], losers[], spikes[] }` (hausses/baisses + variations ≥ threshold %, les `limit` plus fortes). Chaque ligne : `diff_eur` (variation unitaire), `quantity` (exemplaires de la finition suivie), `impact_eur` (les deux multipliés). `sort` trie hausses et baisses par variation unitaire ou par impact. `marketEffect` somme les impacts de toutes les cartes qui ont bougé, hors `limit` |
 | GET | `/api/collection/log` | `days?=30` | `{ log[] }` (journal des ajouts/retraits : delta signé, finition, source, date, `undoable`) |

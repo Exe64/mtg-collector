@@ -48,6 +48,10 @@ export default function LineChart({ points }) {
   const areaPath = `M ${coords[0][0].toFixed(2)},${height - pad} L ${coords[0][0].toFixed(2)},${coords[0][1].toFixed(2)}${curve} L ${coords[n - 1][0].toFixed(2)},${height - pad} Z`;
   const fmtDate = (d) => String(d).slice(0, 10);
   const last = values[n - 1];
+  // Variation entre le premier et le dernier point affichés ; pas de pourcentage depuis zéro.
+  const delta = last - values[0];
+  const deltaPct = values[0] > 0 ? (delta / values[0]) * 100 : null;
+  const sign = delta > 0 ? '+' : delta < 0 ? '−' : '';
 
   function handleMove(e) {
     if (!svgRef.current) return;
@@ -93,7 +97,8 @@ export default function LineChart({ points }) {
         </defs>
         <path d={areaPath} fill="url(#areaGrad)" />
         <path d={linePath} fill="none" stroke="#00b4ff" strokeWidth="1.5" strokeLinejoin="round" strokeLinecap="round" />
-        {points.map((p, i) => (
+        {/* Au-delà d'une centaine de points, les pastilles se chevauchent : la courbe seule. */}
+        {n <= 120 && points.map((p, i) => (
           <circle key={i} cx={x(i)} cy={y(values[i])} r="1.8" fill="#00b4ff" />
         ))}
         <text x={pad} y={11} fill="#a0a6ae" fontSize="8">{max.toFixed(0)} €</text>
@@ -126,6 +131,16 @@ export default function LineChart({ points }) {
       </svg>
       <div className="text-center text-xs text-slate-400 mt-1">
         Dernière valeur : <span className="text-emerald-400 font-semibold">{last.toFixed(2)} €</span>
+        {n > 1 && (
+          <>
+            {' '}· Sur la période :{' '}
+            <span className={`font-semibold ${delta >= 0 ? 'text-gain-400' : 'text-rose-400'}`}>
+              {delta >= 0 ? '▲' : '▼'} {sign}{Math.abs(delta).toFixed(2)} €
+              {deltaPct != null && ` (${sign}${Math.abs(deltaPct).toFixed(1)} %)`}
+            </span>
+            {' '}· Min {min.toFixed(2)} € · Max {max.toFixed(2)} €
+          </>
+        )}
       </div>
     </div>
   );

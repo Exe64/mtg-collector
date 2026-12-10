@@ -90,10 +90,10 @@ router.post('/log/:id/undo', async (req, res, next) => {
   }
 });
 
-// GET /api/collection/snapshots?days=90
+// GET /api/collection/snapshots?days=90   (days=all : tout l'historique, un relevé par jour)
 router.get('/snapshots', async (req, res, next) => {
   try {
-    const days = Math.min(Number(req.query.days) || 90, 365);
+    const days = req.query.days === 'all' ? null : Math.min(Math.max(Number(req.query.days) || 90, 1), 365);
     res.json({ snapshots: await getSnapshots(req.user.id, days) });
   } catch (err) {
     next(err);

@@ -56,7 +56,7 @@ Lire l'effet réel des prix sur la collection demande encore du calcul de tête 
 
 - [x] Étape 1 — Mouvements : nombre d'exemplaires et impact total par ligne, tri par impact ou par variation unitaire, ligne « Effet marché sur la période » (S · standard → Sonnet)
 - [x] Étape 2 — Alertes : « Réarmer », seuil modifiable sur place, écart restant affiché ; la pastille disparaît dès la lecture (S · standard → Sonnet)
-- [ ] Étape 3 — Courbe de valeur : période « Tout », variation en euros et en pourcentage sur la période affichée, minimum et maximum (S · standard → Sonnet)
+- [x] Étape 3 — Courbe de valeur : période « Tout », variation en euros et en pourcentage sur la période affichée, minimum et maximum (S · standard → Sonnet)
 - [ ] Étape 4 — Rapport hebdomadaire le lundi matin, dans la cloche et sur Discord, avec un interrupteur sur la page Alertes (S · standard → Sonnet)
 - [ ] 🧪 Tests — Rédiger et exécuter la procédure de test
 - [ ] ✅ Validation — Vérifier les résultats des tests et clôturer

@@ -47,12 +47,12 @@ export async function runSnapshots() {
   return true;
 }
 
-/** Courbe de valeur globale (§5.3 GET /collection/snapshots?days=90). */
+/** Courbe de valeur globale (§5.3 GET /collection/snapshots?days=90). days null : tout l'historique. */
 export async function getSnapshots(userId, days = 90) {
   const { rows } = await query(
     `SELECT snapshot_date, total_value_eur, total_value_usd, card_count, unique_card_count
      FROM collection_snapshots
-     WHERE user_id = $1 AND snapshot_date >= CURRENT_DATE - $2::int
+     WHERE user_id = $1 AND ($2::int IS NULL OR snapshot_date >= CURRENT_DATE - $2::int)
      ORDER BY snapshot_date`,
     [userId, days],
   );

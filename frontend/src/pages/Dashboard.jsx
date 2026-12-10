@@ -46,6 +46,7 @@ const PERIODS = [
   { days: 30, label: '30 j' },
   { days: 90, label: '90 j' },
   { days: 365, label: '1 an' },
+  { days: 'all', label: 'Tout' },
 ];
 
 const GRANS = [
