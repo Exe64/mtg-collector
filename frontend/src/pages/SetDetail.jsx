@@ -87,7 +87,7 @@ function sortCards(arr, sort) {
 
 const ATTR_LABEL = { type: 'Type', rarity: 'Rareté', color: 'Couleur', cmc: 'Coût de mana' };
 
-function FinishRow({ label, count, accent, onMinus, onPlus }) {
+function FinishRow({ label, count, accent, busy, onMinus, onPlus }) {
   const plusCls = accent === 'gold' ? 'bg-gold-600 hover:bg-gold-500 text-slate-900' : 'bg-indigo-600 hover:bg-indigo-500 text-slate-900';
   return (
     <div className="flex items-center justify-between gap-1">
@@ -95,12 +95,12 @@ function FinishRow({ label, count, accent, onMinus, onPlus }) {
       <div className="flex items-center gap-1">
         <span className={`text-xs w-4 text-center ${count > 0 ? 'text-slate-100' : 'text-slate-500'}`}>{count}</span>
         <button
-          type="button" onClick={onMinus} disabled={count === 0} aria-label={`Retirer ${label}`}
+          type="button" onClick={onMinus} disabled={busy || count === 0} aria-label={`Retirer ${label}`}
           className="w-9 h-9 sm:w-6 sm:h-6 rounded bg-slate-700 hover:bg-slate-600 disabled:opacity-30 text-sm leading-none"
         >−</button>
         <button
-          type="button" onClick={onPlus} aria-label={`Ajouter ${label}`}
-          className={`w-9 h-9 sm:w-6 sm:h-6 rounded ${plusCls} text-sm leading-none`}
+          type="button" onClick={onPlus} disabled={busy} aria-label={`Ajouter ${label}`}
+          className={`w-9 h-9 sm:w-6 sm:h-6 rounded ${plusCls} disabled:opacity-50 text-sm leading-none`}
         >+</button>
       </div>
     </div>
@@ -188,23 +188,33 @@ export default function SetDetail() {
     return () => { cancelled = true; };
   }, [code, loadOwned]);
 
-  // Retrait : sur la variante réellement possédée ; compteurs et valeur relus sur le serveur (#63).
-  const removal = useVariantRemoval(() => loadOwned());
+  // Retrait : sur la variante réellement possédée ; le compteur reprend le total renvoyé par le
+  // serveur (#63). Pas de rechargement complet : il écraserait un « + » encore en cours ailleurs.
+  const [removing, setRemoving] = useState(null); // carte dont un retrait est en cours
+  const removal = useVariantRemoval((card, ctx, remaining) => {
+    setOwned((o) => ({ ...o, [card.scryfall_id]: { nonfoil: 0, foil: 0, ...o[card.scryfall_id], [ctx.finish]: remaining } }));
+    setSetValue((v) => Math.max(0, +(v + ctx.unit * (remaining - ctx.before)).toFixed(2)));
+  });
 
   async function adjust(card, finish, delta) {
     const id = card.scryfall_id;
+    // Même règle que UNIT_EUR côté backend (services/pricing.js), sinon la valeur
+    // affichée dérive de celle rechargée au prochain /collection/owned.
+    const p = card.prices || {};
+    const unit = Number(finish === 'foil' ? p.eur_foil : p.eur) || 0;
     if (delta < 0) {
+      setRemoving(id);
       try {
-        await removal.removeOne(card, (v) => (finish === 'nonfoil') === (v.finish === 'nonfoil'));
+        await removal.removeOne(card, (v) => (finish === 'nonfoil') === (v.finish === 'nonfoil'),
+          { finish, unit, before: owned[id]?.[finish] || 0 });
       } catch {
         loadOwned();
+      } finally {
+        setRemoving(null);
       }
       return;
     }
-    // Mise à jour optimiste : même règle que UNIT_EUR côté backend (services/pricing.js),
-    // sinon la valeur affichée dérive de celle rechargée au prochain /collection/owned.
-    const p = card.prices || {};
-    const unit = Number(finish === 'foil' ? p.eur_foil : p.eur) || 0;
+    // Mise à jour optimiste
     setOwned((o) => {
       const cur = o[id] || { nonfoil: 0, foil: 0 };
       return { ...o, [id]: { ...cur, [finish]: Math.max((cur[finish] || 0) + delta, 0) } };
@@ -427,11 +437,11 @@ export default function SetDetail() {
                   <CardPrice card={c} className="text-xs mt-0.5" />
                   <div className="mt-1.5 space-y-1">
                     {canNonFoil && (
-                      <FinishRow label="Normale" count={o.nonfoil || 0} accent="indigo"
+                      <FinishRow label="Normale" count={o.nonfoil || 0} accent="indigo" busy={removing === c.scryfall_id}
                         onMinus={() => adjust(c, 'nonfoil', -1)} onPlus={() => adjust(c, 'nonfoil', 1)} />
                     )}
                     {canFoil && (
-                      <FinishRow label="Foil" count={o.foil || 0} accent="gold"
+                      <FinishRow label="Foil" count={o.foil || 0} accent="gold" busy={removing === c.scryfall_id}
                         onMinus={() => adjust(c, 'foil', -1)} onPlus={() => adjust(c, 'foil', 1)} />
                     )}
                   </div>

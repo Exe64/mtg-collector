@@ -4,6 +4,9 @@ import * as scryfall from './scryfall.js';
 import { mapScryfallCard, upsertResilient } from './cards.js';
 
 const BATCH = 75; // limite Scryfall /cards/collection
+// Panne installée : après ce nombre de lots en échec d'affilée on arrête d'insister
+// (chaque lot coûte jusqu'à 45 s de tentatives, et insister sur un 429 expose à un bannissement).
+const MAX_FAILED_BATCHES = 3;
 
 // Cartes à suivre : possédées ∪ en wishlist ∪ sous alerte active.
 // Élargit le périmètre pour que les mouvements wishlist et les alertes de prix
@@ -30,6 +33,7 @@ export async function syncCollectionPrices() {
   let updated = 0;
   let failed = 0;
   let notFound = 0;
+  let consecutive = 0;
   for (let i = 0; i < rows.length; i += BATCH) {
     const chunk = rows.slice(i, i + BATCH);
     let data;
@@ -39,11 +43,22 @@ export async function syncCollectionPrices() {
     } catch (err) {
       failed += chunk.length;
       logger.warn({ err: err.message, cards: chunk.length }, 'sync prix : lot écarté après nouvelles tentatives');
+      consecutive += 1;
+      if (consecutive >= MAX_FAILED_BATCHES) {
+        const skipped = rows.length - i - chunk.length; // lots restants : pas tentés
+        failed += skipped;
+        logger.warn({ skipped }, 'sync prix : Scryfall en panne, lots restants abandonnés');
+        break;
+      }
       continue;
     }
+    consecutive = 0;
     notFound += data?.not_found?.length || 0;
+    const cards = (data?.data || []).map(mapScryfallCard);
     // eslint-disable-next-line no-await-in-loop -- un INSERT multi-lignes par lot (cartes déjà locales → sets présents)
-    updated += await upsertResilient((data?.data || []).map(mapScryfallCard));
+    const written = await upsertResilient(cards);
+    updated += written;
+    failed += cards.length - written; // carte écartée à l'écriture : son prix reste celui d'hier
   }
   if (rows.length && failed === rows.length) throw new Error('Scryfall injoignable : aucun prix mis à jour');
 

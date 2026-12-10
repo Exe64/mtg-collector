@@ -11,13 +11,14 @@ function Dot({ ok }) {
   return <span className={`inline-block w-2.5 h-2.5 rounded-full ${ok ? 'bg-emerald-500' : 'bg-rose-500'}`} />;
 }
 
-function JobLine({ label, job, runningLabel }) {
+function JobLine({ label, job, runningLabel, staleCards = false }) {
   let state = <span className="text-slate-500">jamais lancé ici</span>;
   if (job?.running) state = <span className="text-gold-300">⏳ {runningLabel} (depuis {fmtDate(job.startedAt)})</span>;
   else if (job?.finishedAt) {
     // Job de prix : cartes dont le prix n'a pas pu être rafraîchi (lot Scryfall en échec) ou
     // que Scryfall ne connaît plus — leur prix affiché date du passage précédent.
-    const stale = (job.info?.failed || 0) + (job.info?.notFound || 0);
+    // Réservé au job de prix : d'autres jobs renvoient aussi un `failed`, qui n'y compte pas des cartes.
+    const stale = staleCards ? (job.info?.failed || 0) + (job.info?.notFound || 0) : 0;
     state = job.ok
       ? <span className="text-emerald-400">✓ terminé {fmtDate(job.finishedAt)}{stale > 0 && <span className="text-gold-300"> · {stale} carte(s) non mise(s) à jour</span>}</span>
       : <span className="text-rose-400">✗ échec : {job.error}</span>;
@@ -198,7 +199,7 @@ export default function Accounts() {
         <div className="mt-3 space-y-1">
           <JobLine label="Sync bulk-data" job={status?.jobs?.['sync-bulk']} runningLabel="sync en cours" />
           <JobLine label="Sync noms FR" job={status?.jobs?.['sync-fr']} runningLabel="sync en cours" />
-          <JobLine label="MAJ des prix" job={status?.jobs?.['price-job']} runningLabel="MAJ en cours" />
+          <JobLine label="MAJ des prix" job={status?.jobs?.['price-job']} runningLabel="MAJ en cours" staleCards />
           <JobLine label="Cache commandants" job={status?.jobs?.['commander-cache']} runningLabel="récupération en cours" />
         </div>
       </section>

@@ -72,7 +72,9 @@ export default function Collection() {
   // Lignes d'un groupe, pages `from` à `to` (une page = GROUP_PAGE lignes).
   const fetchGroupEntries = useCallback(async (key, from = 1, to = from) => {
     const p = new URLSearchParams(commonParams());
-    p.set(groupBy, key); // set | color | rarity | location (override éventuel du filtre)
+    // set | rarity | location : override éventuel du filtre. Couleur : clé exacte du groupe,
+    // le filtre couleur restant appliqué comme dans le décompte des groupes.
+    p.set(groupBy === 'color' ? 'colorKey' : groupBy, key);
     p.set('sort', sort);
     p.set('order', order);
     p.set('pageSize', String(GROUP_PAGE));
@@ -139,8 +141,10 @@ export default function Collection() {
   async function loadMoreGroup(code) {
     setLoadingMore(true);
     try {
-      const more = await fetchGroupEntries(code, Math.floor(groupEntries[code].length / GROUP_PAGE) + 1);
-      setGroupEntries((g) => ({ ...g, [code]: [...g[code], ...more] }));
+      const before = groupEntries[code];
+      const more = await fetchGroupEntries(code, Math.floor(before.length / GROUP_PAGE) + 1);
+      // Groupe rechargé entre-temps (tri, filtre, recherche, modification) : cette page ne lui appartient plus.
+      setGroupEntries((g) => (g[code] === before ? { ...g, [code]: [...before, ...more] } : g));
     } catch (err) {
       setError(err.message);
     } finally {

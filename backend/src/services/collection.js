@@ -43,6 +43,11 @@ function mapEntry(r) {
 }
 
 // Construit le WHERE + params partagés (liste, comptes, groupes).
+// Clé d'un groupe « couleur » : incolore, multicolore, sinon la couleur unique.
+const COLOR_KEY = `CASE WHEN array_length(c.color_identity, 1) IS NULL THEN 'C'
+                    WHEN array_length(c.color_identity, 1) > 1 THEN 'M'
+                    ELSE c.color_identity[1] END`;
+
 function buildFilters(userId, opts) {
   const conds = ['e.user_id = $1'];
   const params = [userId];
@@ -71,6 +76,10 @@ function buildFilters(userId, opts) {
     filter((i) => `$${i} = ANY(c.color_identity)`, opts.color);
   }
 
+  // Lignes d'un groupe « couleur » : clé exacte (W = mono-blanc), là où le filtre `color`
+  // retient toute identité contenant la couleur (#63).
+  if (opts.colorKey) filter((i) => `(${COLOR_KEY}) = $${i}`, opts.colorKey);
+
   if (opts.cmc !== undefined && opts.cmc !== '') filter((i) => `c.cmc = $${i}`, Number(opts.cmc));
   if (opts.cmcMin) filter((i) => `c.cmc >= $${i}`, Number(opts.cmcMin));
 
@@ -89,9 +98,7 @@ export async function getCollectionGroups(userId, opts = {}, by = 'set') {
   if (by === 'rarity') { keyExpr = 'c.rarity'; labelExpr = 'c.rarity'; }
   else if (by === 'location') { keyExpr = 'e.location'; labelExpr = 'e.location'; }
   else if (by === 'color') {
-    keyExpr = `CASE WHEN array_length(c.color_identity, 1) IS NULL THEN 'C'
-                    WHEN array_length(c.color_identity, 1) > 1 THEN 'M'
-                    ELSE c.color_identity[1] END`;
+    keyExpr = COLOR_KEY;
     labelExpr = keyExpr;
   } else { keyExpr = 'c.set_code'; labelExpr = 'MAX(c.set_name)'; }
 

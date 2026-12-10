@@ -60,6 +60,67 @@ test('ajout à la collection depuis la recherche', async () => {
   await expect(shown(/Lightning Bolt|Foudre/)).toBeVisible();
 });
 
+test('retrait rapide : choix de la variante ; « Remplacer » demande confirmation', async () => {
+  // Second exemplaire dans un autre état : la carte existe alors en deux variantes.
+  await page.goto('/add');
+  await page.getByLabel('Rechercher une carte').fill('Lightning');
+  await page.getByLabel('Rechercher une carte').press('Enter');
+  const adjusted = () => page.waitForResponse((r) => r.url().endsWith('/api/collection/adjust'));
+  await page.getByRole('combobox', { name: 'État' }).selectOption('PL');
+  const added = adjusted();
+  await page.getByRole('button', { name: 'Ajouter Normale' }).click();
+  expect((await added).status()).toBe(200);
+
+  await page.getByRole('button', { name: 'Retirer Normale' }).click();
+  const picker = page.getByRole('dialog', { name: 'Retirer un exemplaire de Lightning Bolt' });
+  await expect(picker.getByRole('listitem')).toHaveCount(2);
+  const removed = adjusted();
+  await picker.getByRole('listitem').filter({ hasText: 'Near Mint' }).getByRole('button').click();
+  expect((await removed).request().postDataJSON()).toMatchObject({ delta: -1, condition: 'NM', finish: 'nonfoil' });
+  await expect(picker).toHaveCount(0);
+
+  // Même composant sur le détail d'extension : il reste 1 Played, le « + » y ajoute 1 Near Mint.
+  await page.goto('/sets/tst');
+  const tile = page.locator('.rounded-tile').filter({ hasText: /#1 (Foudre|Lightning Bolt)/ });
+  const plus = adjusted();
+  await tile.getByRole('button', { name: 'Ajouter Normale' }).click();
+  expect((await plus).status()).toBe(200);
+  await expect(tile.getByText('×2')).toBeVisible();
+  await tile.getByRole('button', { name: 'Retirer Normale' }).click();
+  await expect(picker.getByRole('listitem')).toHaveCount(2);
+  const played = adjusted();
+  await picker.getByRole('listitem').filter({ hasText: 'Played' }).getByRole('button').click();
+  expect((await played).request().postDataJSON()).toMatchObject({ delta: -1, condition: 'PL' });
+  await expect(picker).toHaveCount(0);
+  await expect(tile.getByText('×1')).toBeVisible(); // compteur repris de la réponse du serveur
+
+  // Une seule variante restante : retrait direct, sans liste ; puis retour à l'état de départ (1 Near Mint).
+  const last = adjusted();
+  await tile.getByRole('button', { name: 'Retirer Normale' }).click();
+  expect((await last).request().postDataJSON()).toMatchObject({ delta: -1, condition: 'NM' });
+  await expect(picker).toHaveCount(0);
+  await expect(tile.getByText(/×\d/)).toHaveCount(0);
+  const back = adjusted();
+  await tile.getByRole('button', { name: 'Ajouter Normale' }).click();
+  expect((await back).status()).toBe(200);
+  await expect(tile.getByText('×1')).toBeVisible();
+
+  // Import en mode « Remplacer » : rien ne part avant la confirmation, et « Annuler » n'envoie rien.
+  await page.goto('/import');
+  let sent = 0;
+  page.on('request', (r) => { if (r.url().endsWith('/api/import/csv')) sent += 1; });
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'lot.csv', mimeType: 'text/csv', buffer: Buffer.from('Count,Name,Edition\n1,Lightning Bolt,tst\n'),
+  });
+  await page.getByRole('radio', { name: 'Remplacer la collection' }).check();
+  await page.getByRole('button', { name: 'Importer', exact: true }).click();
+  const confirm = page.getByRole('dialog', { name: 'Remplacer la collection' });
+  await expect(confirm).toContainText('1 entrées actuelles (1 cartes)');
+  await confirm.getByRole('button', { name: 'Annuler' }).click();
+  await expect(confirm).toHaveCount(0);
+  expect(sent).toBe(0);
+});
+
 test('import de deck : liste collée, noms français compris', async () => {
   await page.goto('/decks');
   await page.getByRole('button', { name: 'Nouveau deck' }).click();

@@ -48,7 +48,7 @@ MFA : TOTP (RFC 6238, ±30 s), opt-in par utilisateur ; un code de secours conso
 ## Collection (isolée par utilisateur)
 | Méthode | Route | Params / Corps | Réponse |
 |---|---|---|---|
-| GET | `/api/collection` | `q, set, color, type, rarity, condition, finish, language, location, cmc, cmcMin, cmcMax, sort, order, page, pageSize` | `{ entries[], total, page, pageSize, stats }` |
+| GET | `/api/collection` | `q, set, color, colorKey, type, rarity, condition, finish, language, location, cmc, cmcMin, cmcMax, sort, order, page, pageSize` — `color=W` : identité contenant du blanc ; `colorKey=W\|U\|B\|R\|G\|M\|C` : clé exacte d'un groupe `by=color` (mono-blanc, multicolore, incolore) | `{ entries[], total, page, pageSize, stats }` |
 | GET | `/api/collection/groups` | `by=set\|color\|rarity\|location` + mêmes filtres | `{ by, groups[], stats }` |
 | GET | `/api/collection/stats` | — | `{ pricesUpdatedAt, totalValue, cardCount, uniqueCardCount, setCount, profitability, topCards[], colorBreakdown, rarityBreakdown, conditionBreakdown, typeBreakdown, valueBreakdown }` |
 | GET | `/api/collection/snapshots` | `days?` | `{ snapshots[] }` |

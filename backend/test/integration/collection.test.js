@@ -276,8 +276,8 @@ test('intégration mutations de collection', { skip: RUN ? false : 'RUN_DB_TESTS
   await t.test('#63 Scryfall : erreur passagère retentée, lot en échec écarté, panne totale → échec du job', async () => {
     const { syncCollectionPrices } = await import('../../src/services/priceSync.js');
     const realFetch = globalThis.fetch;
-    // 80 cartes suivies de plus : deux lots de 75 au maximum.
-    await pool.query("INSERT INTO cards (scryfall_id, name) SELECT gen_random_uuid(), 'Lot ' || g FROM generate_series(1, 80) g");
+    // 240 cartes suivies de plus : quatre lots de 75 au maximum.
+    await pool.query("INSERT INTO cards (scryfall_id, name) SELECT gen_random_uuid(), 'Lot ' || g FROM generate_series(1, 240) g");
     await pool.query(
       `INSERT INTO collection_entries (user_id, card_id, quantity, finish, condition, language, location)
        SELECT (SELECT id FROM users LIMIT 1), id, 1, 'nonfoil', 'NM', 'en', '' FROM cards WHERE name LIKE 'Lot %'`,
@@ -290,9 +290,15 @@ test('intégration mutations de collection', { skip: RUN ? false : 'RUN_DB_TESTS
       data: ids.map((id) => ({ id, name: names.get(id), prices: { eur: '2.00' }, legalities: {} })),
     }), { status: 200, headers: { 'content-type': 'application/json' } });
     try {
-      // Deux réponses 503 puis Scryfall répond : rien n'est perdu.
+      // Une réponse coupée en cours de corps, une 503, puis Scryfall répond : rien n'est perdu.
       let calls = 0;
-      globalThis.fetch = async (url, init) => { calls += 1; return calls <= 2 ? new Response('down', { status: 503 }) : ok(idsOf(init)); };
+      const cut = { status: 200, ok: true, headers: new Headers(), text: async () => { throw new DOMException('timeout', 'TimeoutError'); } };
+      globalThis.fetch = async (url, init) => {
+        calls += 1;
+        if (calls === 1) return cut;
+        return calls === 2 ? new Response('down', { status: 503 }) : ok(idsOf(init));
+      };
+      assert.ok(total > 225 && total <= 300, `quatre lots attendus, ${total} cartes`);
       assert.deepEqual(await syncCollectionPrices(), { updated: total, failed: 0, notFound: 0 });
 
       // Un lot reste en échec : il est écarté, l'autre passe, l'historique du jour est écrit.
@@ -307,11 +313,36 @@ test('intégration mutations de collection', { skip: RUN ? false : 'RUN_DB_TESTS
       assert.equal(hist.rows[0].n, total);
 
       // Scryfall injoignable pour tous les lots : le job échoue au lieu d'écrire un relevé périmé.
-      globalThis.fetch = async () => { throw new TypeError('fetch failed'); };
+      // Au troisième lot en échec d'affilée on n'insiste plus : 3 lots × 3 tentatives, le quatrième n'est pas tenté.
+      calls = 0;
+      globalThis.fetch = async () => { calls += 1; throw new TypeError('fetch failed'); };
       await assert.rejects(syncCollectionPrices(), /aucun prix mis à jour/);
+      assert.equal(calls, 9);
     } finally {
       globalThis.fetch = realFetch;
     }
+  });
+
+  await t.test('#63 groupe « couleur » : les lignes ouvertes sont celles que le groupe a comptées', async () => {
+    const ids = (await pool.query(
+      `INSERT INTO cards (scryfall_id, name, color_identity) VALUES
+         (gen_random_uuid(), 'Mono Blanc', '{W}'), (gen_random_uuid(), 'Blanc Bleu', '{W,U}')
+       RETURNING id`,
+    )).rows.map((r) => r.id);
+    await pool.query(
+      `INSERT INTO collection_entries (user_id, card_id, quantity, finish, condition, language, location)
+       SELECT (SELECT id FROM users LIMIT 1), id, 1, 'nonfoil', 'NM', 'en', '' FROM cards WHERE id = ANY($1)`,
+      [ids],
+    );
+    const groups = (await api('get', '/api/collection/groups?by=color')).body.groups;
+    const count = (key) => groups.find((g) => g.key === key)?.count;
+    const names = async (qs) => (await api('get', `/api/collection?pageSize=500&${qs}`)).body.entries.map((e) => e.card.name).sort();
+    assert.equal(count('W'), 1);
+    assert.deepEqual(await names('colorKey=W'), ['Mono Blanc']);
+    assert.equal((await names('colorKey=M')).length, count('M'));
+    assert.equal((await names('colorKey=C')).length, count('C'));
+    // Le filtre « contient du blanc » garde son sens d'origine.
+    assert.deepEqual(await names('color=W'), ['Blanc Bleu', 'Mono Blanc']);
   });
 });
 

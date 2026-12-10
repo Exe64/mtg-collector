@@ -26,12 +26,16 @@ async function call(path, init = {}, attempt = 0) {
     return call(path, init, attempt + 1);
   };
   let res;
+  let body;
   try {
     res = await fetch(`${BASE}${path}`, {
       ...init,
       headers: { ...HEADERS, ...init.headers },
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
+    // Corps lu ici : le délai court jusqu'à la fin de la réponse, et une coupure en
+    // cours de corps est retentée comme une panne réseau.
+    body = await res.text();
   } catch (e) {
     return retry(2, backoff, fail(`Scryfall injoignable : ${e.message}`, 503));
   }
@@ -40,15 +44,15 @@ async function call(path, init = {}, attempt = 0) {
     return retry(4, retryAfter * 1000 || backoff, fail('Scryfall 429 (max retries)', 429));
   }
   if (res.status >= 500) return retry(2, backoff, fail(`Scryfall ${res.status}`, res.status));
-  return res;
+  return { status: res.status, ok: res.ok, body };
 }
 
 async function doFetch(path) {
   const res = await call(path);
   // 404 → pas de résultat (ex. recherche vide) : on remonte null
   if (res.status === 404) return null;
-  if (!res.ok) throw fail(`Scryfall ${res.status}: ${(await res.text()).slice(0, 200)}`, res.status);
-  return res.json();
+  if (!res.ok) throw fail(`Scryfall ${res.status}: ${res.body.slice(0, 200)}`, res.status);
+  return JSON.parse(res.body);
 }
 
 const request = (path) => queue.add(() => doFetch(path));
@@ -56,8 +60,8 @@ const request = (path) => queue.add(() => doFetch(path));
 // POST (utilisé par /cards/collection pour la sync prix par lots de 75)
 async function doPost(path, body) {
   const res = await call(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-  if (!res.ok) throw fail(`Scryfall ${res.status}: ${(await res.text()).slice(0, 200)}`, res.status);
-  return res.json();
+  if (!res.ok) throw fail(`Scryfall ${res.status}: ${res.body.slice(0, 200)}`, res.status);
+  return JSON.parse(res.body);
 }
 
 /** POST /cards/collection — identifiers: [{ id }] (max 75). → { data[], not_found[] } */
