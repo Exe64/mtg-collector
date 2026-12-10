@@ -8,6 +8,11 @@ export const UNIT_EUR =
      ELSE c.prices_eur
    END`;
 
+// Cote d'une carte quand aucune finition n'est connue (alerte, wishlist) : la non-foil,
+// sinon la foil. Une impression foil uniquement (promo…) a un prices_eur toujours NULL :
+// sans ce repli son alerte ne se déclencherait jamais (#63).
+export const CARD_EUR_ANY = 'COALESCE(c.prices_eur, c.prices_eur_foil, c.prices_eur_etched)';
+
 export const UNIT_USD =
   `CASE WHEN e.finish = 'nonfoil' THEN c.prices_usd ELSE c.prices_usd_foil END`;
 

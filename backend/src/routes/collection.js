@@ -9,7 +9,7 @@ import { getCollection, getCollectionTotals, getStats, getPriceMovers, getCollec
 import { logChanges, getLog, undoLogEntry, applyDelta, entryChanges, logEntryChanges } from '../services/collectionLog.js';
 import { getSettings } from '../services/settings.js';
 import { getSnapshots, getSetSnapshots } from '../services/snapshots.js';
-import { UNIT_EUR } from '../services/pricing.js';
+import { UNIT_EUR, CARD_EUR_ANY } from '../services/pricing.js';
 import { realSet, SET_ALIASES } from '../services/sets.js';
 
 const router = Router();
@@ -122,7 +122,7 @@ router.get('/offline', async (req, res, next) => {
             WHERE e.user_id = $1
             ORDER BY c.name, c.set_code, c.collector_number`),
       rows(`SELECT c.name, c.name_fr, c.set_code, c.collector_number,
-                   w.quantity, w.target_eur::float, c.prices_eur::float
+                   w.quantity, w.target_eur::float, (${CARD_EUR_ANY})::float
             FROM wishlist w JOIN cards c ON c.id = w.card_id
             WHERE w.user_id = $1
             ORDER BY c.name`),

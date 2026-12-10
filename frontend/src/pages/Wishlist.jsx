@@ -161,11 +161,11 @@ export default function Wishlist() {
                   <div className="absolute inset-0 bg-gradient-to-t from-slate-800 via-slate-800/10 to-transparent" />
                   {it.target_reached ? (
                     <span className="glass absolute top-2 right-2 rounded-md px-2 py-0.5 text-xs font-semibold text-gold-200 ring-1 ring-inset ring-gold-500/50">
-                      Cible atteinte · {it.eur} €
+                      Cible atteinte · {it.eur} €{it.foil_price ? ' foil' : ''}
                     </span>
                   ) : (
                     <span className="glass absolute top-2 right-2 rounded-md px-2 py-0.5 text-xs font-semibold text-emerald-400">
-                      {it.eur ? `${it.eur} €` : '—'}
+                      {it.eur ? `${it.eur} €${it.foil_price ? ' foil' : ''}` : '—'}
                     </span>
                   )}
                 </div>

@@ -5,7 +5,7 @@ import { query } from '../config/db.js';
 import { requireAuth } from '../middleware/auth.js';
 import { validateBody, intParam } from '../middleware/validate.js';
 import { ensureCard } from '../services/cards.js';
-import { HIST_EUR_ANY } from '../services/pricing.js';
+import { HIST_EUR_ANY, CARD_EUR_ANY } from '../services/pricing.js';
 
 const router = Router();
 router.param('id', intParam);
@@ -27,12 +27,13 @@ router.get('/', async (req, res, next) => {
   try {
     const { rows } = await query(
       `SELECT w.id, w.note, w.added_at, w.quantity, w.target_eur,
-              COALESCE(c.prices_eur <= w.target_eur, FALSE) AS target_reached,
+              COALESCE(${CARD_EUR_ANY} <= w.target_eur, FALSE) AS target_reached,
               c.scryfall_id, c.name, c.set_code, c.set_name, c.image_uri_small, c.rarity,
-              c.prices_eur AS eur
+              ${CARD_EUR_ANY} AS eur,
+              (c.prices_eur IS NULL AND ${CARD_EUR_ANY} IS NOT NULL) AS foil_price
        FROM wishlist w JOIN cards c ON c.id = w.card_id
        WHERE w.user_id = $1
-       ORDER BY c.prices_eur DESC NULLS LAST`,
+       ORDER BY ${CARD_EUR_ANY} DESC NULLS LAST`,
       [req.user.id],
     );
     const totalEur = rows.reduce((s, r) => s + (Number(r.eur) || 0) * r.quantity, 0);

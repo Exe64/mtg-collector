@@ -93,6 +93,22 @@ test('intégration alertes : webhook Discord', { skip: RUN ? false : 'RUN_DB_TES
     assert.equal((await withHook('get', '/api/alerts/notifications')).body.notifications.length, 3);
   });
 
+  await t.test('#63 impression foil uniquement : alerte et prix cible suivent la cote foil', async () => {
+    // Aucune cote non-foil : avant #63, ni l'alerte ni le prix cible ne se déclenchaient.
+    await pool.query("INSERT INTO cards (scryfall_id, name, type_line, prices_eur_foil) VALUES ($1, 'Promo Foil', 'Creature', 4.00)", [id(3)]);
+    assert.equal((await without('post', '/api/alerts').send({ scryfall_id: id(3), direction: 'below', threshold_eur: 5 })).status, 201);
+    assert.equal((await without('post', '/api/wishlist').send({ scryfall_id: id(3) })).status, 201);
+    const { body: { items: [w] } } = await without('get', '/api/wishlist');
+    assert.equal((await without('patch', `/api/wishlist/${w.id}`).send({ target_eur: 4.5 })).status, 204);
+    const { body: { items: [item] } } = await without('get', '/api/wishlist');
+    assert.deepEqual([Number(item.eur), item.foil_price, item.target_reached], [4, true, true]);
+    assert.equal(Number((await without('get', '/api/alerts')).body.alerts.find((a) => a.name === 'Promo Foil').current_eur), 4);
+    assert.equal(await evaluateAlerts(), 2);
+    const { notifications } = (await without('get', '/api/alerts/notifications')).body;
+    assert.ok(notifications.some((n) => /Promo Foil est descendue à 4\.00 € \(seuil 5\.00 €\)/.test(n.message)));
+    assert.ok(notifications.some((n) => /Promo Foil est à 4\.00 € \(prix cible 4\.50 €\)/.test(n.message)));
+  });
+
   await t.test('retrait du webhook : plus aucun envoi', async () => {
     assert.equal((await withHook('put', '/api/alerts/discord').send({ url: null })).status, 204);
     assert.deepEqual((await withHook('get', '/api/alerts/discord')).body, { configured: false });
