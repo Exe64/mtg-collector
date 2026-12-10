@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { rateLimit } from 'express-rate-limit';
 
-import { query } from '../config/db.js';
+import { query, withTransaction } from '../config/db.js';
 import { requireAuth, requireAdmin } from '../middleware/auth.js';
 import { hashPassword, comparePassword, validateCredentials } from '../utils/password.js';
 import {
@@ -182,6 +182,64 @@ router.get('/me', requireAuth, async (req, res, next) => {
     res.json({ user: publicUser(rows[0]) });
   } catch (err) {
     next(err);
+  }
+});
+
+// Changement de mot de passe : 10 essais / 15 min par IP, compteur distinct de celui de la connexion.
+const passwordLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Trop de tentatives, réessayez plus tard' },
+});
+
+// POST /api/auth/password  { currentPassword, newPassword, code? } → 204
+// Exige le mot de passe actuel, plus un code (application ou secours) si la double
+// authentification est active. Toutes les sessions du compte sont révoquées ; celle qui fait
+// la demande en reçoit une nouvelle. Un autre appareil garde son jeton d'accès jusqu'à son
+// expiration (30 min au plus), puis doit se reconnecter.
+router.post('/password', requireAuth, passwordLimiter, async (req, res, next) => {
+  try {
+    const { currentPassword, newPassword } = req.body || {};
+    const { rows } = await query(
+      'SELECT id, email, password_hash, mfa_enabled, mfa_secret, mfa_backup_codes FROM users WHERE id = $1',
+      [req.user.id],
+    );
+    const user = rows[0];
+    if (!user) return res.status(404).json({ error: 'Utilisateur introuvable' });
+    // 400 et non 401 : le client lit un 401 comme une session expirée.
+    if (typeof currentPassword !== 'string' || !(await comparePassword(currentPassword, user.password_hash))) {
+      return res.status(400).json({ error: 'Mot de passe actuel incorrect' });
+    }
+    if (typeof newPassword !== 'string') return res.status(400).json({ error: 'Nouveau mot de passe requis' });
+    const errors = validateCredentials(user.email, newPassword);
+    if (errors.length) return res.status(400).json({ error: errors.join(' ; ') });
+    if (newPassword === currentPassword) return res.status(400).json({ error: 'Le nouveau mot de passe doit être différent de l\'actuel' });
+
+    let backupCodes = null; // codes de secours restants, si l'un d'eux vient d'être utilisé
+    if (user.mfa_enabled) {
+      const code = String(req.body?.code || '').trim();
+      if (!code) return res.status(400).json({ error: 'Code de vérification requis' });
+      if (!(await verifyTotp(user.mfa_secret, code))) {
+        backupCodes = consumeBackupCode(user.mfa_backup_codes || [], code);
+        if (!backupCodes) return res.status(400).json({ error: 'Code de vérification invalide' });
+      }
+    }
+
+    const password_hash = await hashPassword(newPassword);
+    await withTransaction(async (client) => {
+      await client.query(
+        'UPDATE users SET password_hash = $2, mfa_backup_codes = COALESCE($3::jsonb, mfa_backup_codes) WHERE id = $1',
+        [user.id, password_hash, backupCodes && JSON.stringify(backupCodes)],
+      );
+      await client.query('DELETE FROM refresh_tokens WHERE user_id = $1', [user.id]);
+    });
+    const { token, expiresAt } = await issueRefreshToken(user.id);
+    setRefreshCookie(res, token, expiresAt);
+    return res.status(204).end();
+  } catch (err) {
+    return next(err);
   }
 });
 

@@ -1,6 +1,61 @@
 import { useState, useEffect } from 'react';
-import { ShieldCheck, ShieldOff, Download } from 'lucide-react';
+import { ShieldCheck, ShieldOff, Download, KeyRound } from 'lucide-react';
 import { api } from '../api/client';
+
+const BOX = 'w-full rounded-md bg-slate-900 border border-edge px-3 py-2 text-sm';
+
+// Changement de mot de passe (#64) : mot de passe actuel, plus un code si la double
+// authentification est active. Les autres appareils sont déconnectés par le serveur.
+function PasswordForm({ mfaEnabled }) {
+  const empty = { current: '', next: '', confirm: '', code: '' };
+  const [form, setForm] = useState(empty);
+  const [busy, setBusy] = useState(false);
+  const [status, setStatus] = useState(null); // { ok, text }
+  const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
+
+  async function submit(e) {
+    e.preventDefault();
+    if (form.next !== form.confirm) { setStatus({ ok: false, text: 'Les deux saisies du nouveau mot de passe ne correspondent pas.' }); return; }
+    setBusy(true); setStatus(null);
+    try {
+      await api('/auth/password', { method: 'POST', body: { currentPassword: form.current, newPassword: form.next, code: form.code } });
+      setForm(empty);
+      setStatus({ ok: true, text: 'Mot de passe modifié. Tes autres appareils devront se reconnecter.' });
+    } catch (err) {
+      setStatus({ ok: false, text: err.message });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className="mt-8">
+      <h2 className="text-sm font-semibold text-slate-300 mb-1">Mot de passe</h2>
+      <p className="text-xs text-slate-400 mb-3">8 caractères minimum, avec une majuscule et un chiffre.</p>
+      <form onSubmit={submit} className="space-y-3 max-w-sm">
+        <label className="block text-xs text-slate-400">Mot de passe actuel
+          <input type="password" autoComplete="current-password" required value={form.current} onChange={set('current')} className={`${BOX} mt-1`} />
+        </label>
+        <label className="block text-xs text-slate-400">Nouveau mot de passe
+          <input type="password" autoComplete="new-password" required minLength={8} value={form.next} onChange={set('next')} className={`${BOX} mt-1`} />
+        </label>
+        <label className="block text-xs text-slate-400">Nouveau mot de passe, à nouveau
+          <input type="password" autoComplete="new-password" required minLength={8} value={form.confirm} onChange={set('confirm')} className={`${BOX} mt-1`} />
+        </label>
+        {mfaEnabled && (
+          <label className="block text-xs text-slate-400">Code de ton application d’authentification, ou code de secours
+            <input autoComplete="one-time-code" required value={form.code} onChange={set('code')} className={`${BOX} mt-1 tracking-widest`} />
+          </label>
+        )}
+        <button type="submit" disabled={busy}
+          className="inline-flex items-center gap-1.5 rounded-md bg-indigo-600 hover:bg-indigo-500 text-slate-900 disabled:opacity-50 px-4 py-2 text-sm font-medium">
+          <KeyRound size={16} /> Changer le mot de passe
+        </button>
+        <p role="status" className={`text-xs min-h-4 ${status?.ok ? 'text-emerald-400' : 'text-rose-400'}`}>{status?.text}</p>
+      </form>
+    </section>
+  );
+}
 
 // États : 'idle' (chargé), 'setup' (QR affiché), 'codes' (codes de secours à noter)
 export default function Security() {
@@ -41,7 +96,7 @@ export default function Security() {
     finally { setBusy(false); }
   }
 
-  const box = 'w-full rounded-md bg-slate-900 border border-edge px-3 py-2 text-sm';
+  const box = BOX;
 
   return (
     <div>
@@ -121,6 +176,8 @@ export default function Security() {
           <ShieldCheck size={16} /> Activer le MFA
         </button>
       )}
+
+      {status && <PasswordForm mfaEnabled={status.enabled} />}
     </div>
   );
 }

@@ -18,6 +18,7 @@ marquées **(admin)** exigent un compte administrateur. Le refresh token circule
 | POST | `/api/auth/refresh` | — (cookie) | `{ accessToken }` (rotation + détection de réutilisation → révocation de la lignée) |
 | POST | `/api/auth/logout` | — (cookie) | `204` |
 | GET | `/api/auth/me` | — | `{ user }` |
+| POST | `/api/auth/password` | `{ currentPassword, newPassword, code? }` | `204` + nouveau cookie de session ; `400` (mot de passe actuel incorrect, nouveau mot de passe refusé, code requis ou invalide si la double authentification est active) ; `429` au-delà de 10 essais par 15 min. Toutes les autres sessions du compte sont révoquées |
 | GET | `/api/auth/users` | — | `{ users[] }` **(admin)** |
 | POST | `/api/auth/users` | `{ email, password, display_name?, is_admin? }` | `{ user }` **(admin)** |
 | DELETE | `/api/auth/users/:id` | — | `204` **(admin)** |

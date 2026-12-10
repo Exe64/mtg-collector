@@ -13,6 +13,7 @@
     "sync:bulk": "node src/scripts/syncBulk.js",
     "sync:fr": "node src/scripts/syncFrenchNames.js",
     "job:daily": "node src/scripts/runDailyJob.js",
+    "user:reset-password": "node src/scripts/resetPassword.js",
     "lint": "eslint src test",
     "test": "node --test --test-concurrency=1"
   },

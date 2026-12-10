@@ -215,6 +215,29 @@ test('alertes : webhook Discord enregistré, puis retiré', async () => {
   await expect(page.getByRole('button', { name: 'Envoyer un test' })).toHaveCount(0);
 });
 
+test('sécurité : changement de mot de passe, la session en cours continue', async () => {
+  await page.goto('/security');
+  const change = async (from, to, confirm = to) => {
+    await page.getByLabel('Mot de passe actuel').fill(from);
+    await page.getByLabel('Nouveau mot de passe', { exact: true }).fill(to);
+    await page.getByLabel('Nouveau mot de passe, à nouveau').fill(confirm);
+    await page.getByRole('button', { name: 'Changer le mot de passe' }).click();
+  };
+  await change(PASSWORD, 'Password2', 'Password3');
+  await expect(page.getByRole('status')).toHaveText(/ne correspondent pas/);
+  await change('Mauvais123', 'Password2');
+  await expect(page.getByRole('status')).toHaveText('Mot de passe actuel incorrect');
+  await change(PASSWORD, 'Password2');
+  await expect(page.getByRole('status')).toHaveText(/Mot de passe modifié/);
+
+  // La session ouverte survit au changement (nouveau cookie) : la page se recharge sans repasser par la connexion.
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Sécurité' })).toBeVisible();
+  // Retour au mot de passe des autres parcours.
+  await change('Password2', PASSWORD);
+  await expect(page.getByRole('status')).toHaveText(/Mot de passe modifié/);
+});
+
 test('hors ligne : démarrage sans réseau sur la copie de l\'appareil', async ({ browser }) => {
   // Même compte et même base que les parcours précédents : 1 Lightning Bolt possédé, 2 lignes de wishlist.
   const context = await browser.newContext({ baseURL: BUILT_URL });
