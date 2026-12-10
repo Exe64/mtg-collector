@@ -67,13 +67,25 @@ export async function sendWeeklyReport(userId) {
   return message;
 }
 
-/** Job du lundi : un rapport par compte qui ne l'a pas coupé. Renvoie { reports }. */
+/**
+ * Job du lundi : un rapport par compte qui ne l'a pas coupé. Renvoie { reports }.
+ * Un compte en erreur n'empêche pas les suivants ; le job échoue ensuite, pour que ça se voie.
+ */
 export async function runWeeklyReport() {
   const { rows } = await query('SELECT id FROM users WHERE weekly_report ORDER BY id');
   let reports = 0;
+  let failed = 0;
   for (const { id } of rows) {
-    if (await sendWeeklyReport(id)) reports += 1;
+    try {
+      // Un compte à la fois : un message Discord après l'autre, sans rafale.
+      // eslint-disable-next-line no-await-in-loop
+      if (await sendWeeklyReport(id)) reports += 1;
+    } catch (err) {
+      failed += 1;
+      logger.warn({ err: err.message, userId: id }, 'rapport hebdomadaire : compte en erreur');
+    }
   }
   logger.info(`rapport hebdomadaire : ${reports} envoyé(s) pour ${rows.length} compte(s)`);
+  if (failed) throw new Error(`rapport hebdomadaire : ${failed} compte(s) en erreur, ${reports} rapport(s) envoyé(s)`);
   return { reports };
 }
