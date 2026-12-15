@@ -118,7 +118,7 @@ export default function CardModal() {
     <Modal
       onClose={close}
       label={card?.name || 'Détail de la carte'}
-      className="isolate rounded-2xl w-[calc(100%-2rem)] max-w-5xl max-h-[94vh] overflow-auto p-4 sm:p-6"
+      className="isolate rounded-2xl w-[calc(100%-2rem)] max-w-7xl max-h-[94vh] overflow-auto p-4 sm:p-6"
     >
         {/* Illustration floutée en tête de modale */}
         {card?.image && (
@@ -140,7 +140,7 @@ export default function CardModal() {
               const src = showBack && back ? back : card.image;
               if (!src) return null;
               return (
-                <div className="md:w-80 lg:w-96 shrink-0 self-start">
+                <div className="md:w-80 lg:w-[28rem] shrink-0 self-start">
                   <img loading="lazy" src={src} alt={card.name} className="w-full rounded-[4.75%/3.5%] shadow-xl shadow-black/50" />
                   {back && (
                     <button type="button" onClick={() => setShowBack((v) => !v)}

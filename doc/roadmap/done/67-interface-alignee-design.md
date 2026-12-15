@@ -124,3 +124,4 @@ Non couvert : rendu visuel des nouvelles tailles sur l'écran de l'utilisateur, 
 ### Session 2026-12-15
 - ✅ Fait : étapes 1 à 4 (confirmations, icônes, couleur des réussites et pastilles, fenêtres agrandies), tests T1–T8 verts au tour 2
 - ✅ Fait : T9 CI verte (run 49510248656), plan clôturé
+- ➕ Retouche demandée après clôture : fiche carte portée à 1280 px (`max-w-7xl`), image à 448 px dès `lg` ; lint, 26 tests unitaires et build verts ; publié en v1.3.4
