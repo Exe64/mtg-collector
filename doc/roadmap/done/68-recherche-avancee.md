@@ -2,8 +2,8 @@
 plan:
   id: '68'
   name: 68-recherche-avancee.md
-  link: https://github.com/Exe64/mtg-collector/blob/main/doc/roadmap/68-recherche-avancee.md
-status: in-progress
+  link: https://github.com/Exe64/mtg-collector/blob/main/doc/roadmap/done/68-recherche-avancee.md
+status: done
 date: 2026-12-14
 description: >
   Rechercher par critères toutes les cartes existantes via Scryfall, en
@@ -57,7 +57,7 @@ Trouver par critères toutes les cartes existantes, pas seulement celles de la c
 - [x] Étape 3 — Frontend page : `Search.jsx`, route, menu, formulaire, autocomplétion des types de créature, filtre, liste avec badge, actions (wishlist, Ajouter via `?q=`, Collection), « Charger plus », message « affine ta recherche » ; conforme à DESIGN.md (M · standard → Sonnet)
 - [x] Étape 4 — Parcours Playwright (recherche, badge, filtre, wishlist) et doc API des nouvelles routes (S · standard → Sonnet)
 - [x] 🧪 Tests — Rédiger et exécuter la procédure de test
-- [ ] ✅ Validation — Vérifier les résultats des tests et clôturer
+- [x] ✅ Validation — Vérifier les résultats des tests et clôturer
 
 ## Décisions techniques
 
@@ -102,11 +102,11 @@ Non couvert : appels réels à Scryfall (simulés partout) ; rendu sur télépho
 | 2026-12-15 | T5 | Frontend unitaire, 4 tests `buildScryfallQuery` | 26/26, dont les 4 | ✅ PASS |
 | 2026-12-15 | T6 | Lint backend et frontend, build | exit 0 partout, build réussi | ✅ PASS |
 | 2026-12-15 | T7–T8 | 17 parcours dont « recherche avancée » | 17 passed (56,6 s), recherche avancée 1,4 s | ✅ PASS |
-| 2026-12-15 | T9 | CI verte sur le commit poussé | à jouer après le push | ⏳ |
+| 2026-12-15 | T9 | CI verte sur le commit poussé | run 49449434384 sur 58ccdd3 : frontend, backend, integration, e2e, stack, updater verts | ✅ PASS |
 
 ## Journal de session
 
 ### Session 2026-12-14
 - ✅ Fait : analyse du code, cadrage, issue #68 et plan créés
 - ✅ Fait : étapes 1 à 4 ; tests T1 à T8 rejoués par un vérificateur indépendant : PASS
-- 📋 Prochain : commit, push, CI (T9), puis ✅ Validation
+- ✅ Fait : commits 52b7181 et 58ccdd3 poussés sur main, CI verte (T9) ; plan validé et clôturé

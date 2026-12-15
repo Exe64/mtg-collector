@@ -1,7 +1,7 @@
 # Roadmap MTG Collector
 
 > Backlog actif. L'historique détaillé est archivé dans `_archives/`.
-> Dernière mise à jour : 2026-12-14.
+> Dernière mise à jour : 2026-12-15.
 
 ## Contexte
 
@@ -21,14 +21,6 @@ Dupliquer un deck, versions (enregistrer, comparer, restaurer), coût des manqua
 
 ---
 
-### [Issue: #68] Recherche avancée : toutes les cartes, possédées ou manquantes [PRIORITÉ: MOYENNE] [Complexité: M] 🟢
-
-Plan : [`68-recherche-avancee.md`](68-recherche-avancee.md)
-
-Page « Recherche » : critères (types, sous-type de créature, mots-clés, texte, couleurs, coût, rareté, édition, format, syntaxe Scryfall) sur toutes les cartes Scryfall, badge des exemplaires possédés, filtre Possédées / Manquantes, ajout à la wishlist.
-
----
-
 ### [Issue: #67] Interface alignée sur DESIGN.md [PRIORITÉ: BASSE] [Complexité: S] 🟢
 
 Plan : [`67-interface-alignee-design.md`](67-interface-alignee-design.md)
@@ -40,6 +32,8 @@ Confirmations dans la fenêtre de l'application, icônes Lucide à la place des 
 
 ## Fait
 
+- **[Issue: #68] `#68` — Recherche avancée : toutes les cartes, possédées ou manquantes** (2026-12-15) 🔵 — Page « Recherche » : type, type de créature (catalogue Scryfall), mots-clés, texte, couleurs ou identité, coût, rareté, édition, format et syntaxe Scryfall libre, sur toutes les cartes Scryfall ; nombre d'exemplaires possédés toutes éditions confondues ; filtre Toutes / Possédées / Manquantes (5 pages Scryfall au plus par appel) ; wishlist en un clic, ajout pré-rempli, lien vers ses exemplaires.
+  [`68-recherche-avancee.md`](done/68-recherche-avancee.md)
 - **[Issue: #65] `#65` — Valeur : mouvements pondérés, alertes réarmables, courbe et rapport hebdomadaire** (2026-12-10) 🔵 — Mouvements : nombre d'exemplaires et impact total par carte, tri par impact ou par prix unitaire, effet marché sur la période ; alertes : réarmement, seuil modifiable sur place, écart restant, pastille éteinte dès la lecture ; courbe de valeur sur tout l'historique, avec variation, minimum et maximum de la période ; rapport hebdomadaire le lundi dans les notifications et sur Discord, coupé d'un interrupteur ou demandé sur-le-champ.
   [`65-valeur-mouvements-alertes-rapport.md`](done/65-valeur-mouvements-alertes-rapport.md)
 - **[Issue: #64] `#64` — Exploitation : suivi des jobs, mot de passe, test de restauration, CI sur la pile complète** (2026-12-10) 🔵 — Résultat de chaque job gardé en base et affiché dans l'Administration, alerte aux administrateurs (cloche et Discord) au premier échec, job de prix en retard relancé au démarrage ; changement de mot de passe sur la page Sécurité, autres appareils déconnectés, commande de secours ; test de restauration strict, comparé à la production, à planifier chaque semaine, résultat et ancienneté des sauvegardes signalés dans l'Administration ; CI qui construit les deux images et vérifie la pile à travers nginx, comme l'agent de mise à jour ; code de double authentification de la tranche voisine de nouveau accepté.
