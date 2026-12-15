@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { api } from '../api/client';
 import { useCardModal } from '../stores/cardModal';
 import CardPrice from '../components/ui/CardPrice';
@@ -239,6 +240,14 @@ export default function Add() {
       setLoading(false);
     }
   }
+
+  // Arrivée depuis la recherche avancée (/add?q=Nom) : toutes les versions de la carte
+  const [searchParams] = useSearchParams();
+  useEffect(() => {
+    const name = searchParams.get('q');
+    if (name) { setQ(name); runSearch(name, { exact: true }, 1); }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // Re-déclenche la recherche quand un filtre change (si une recherche est active)
   useEffect(() => {

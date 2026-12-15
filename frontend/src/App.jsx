@@ -15,6 +15,7 @@ const Sets = lazy(() => import('./pages/Sets'));
 const SetDetail = lazy(() => import('./pages/SetDetail'));
 const ImportExport = lazy(() => import('./pages/ImportExport'));
 const Wishlist = lazy(() => import('./pages/Wishlist'));
+const Search = lazy(() => import('./pages/Search'));
 const DeckCheck = lazy(() => import('./pages/DeckCheck'));
 const Decks = lazy(() => import('./pages/Decks'));
 const DeckDetail = lazy(() => import('./pages/DeckDetail'));
@@ -83,6 +84,7 @@ export default function App() {
         <Route path="sets/:code" element={<SetDetail />} />
         <Route path="import" element={<ImportExport />} />
         <Route path="wishlist" element={<Wishlist />} />
+<Route path="search" element={<Search />} />
         <Route path="deck" element={<DeckCheck />} />
         <Route path="decks" element={<Decks />} />
         <Route path="decks/packs" element={<LandPacks />} />

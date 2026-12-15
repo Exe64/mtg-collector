@@ -2,7 +2,7 @@ import { useState, useEffect, useRef, Suspense } from 'react';
 import { Outlet, NavLink, useLocation } from 'react-router-dom';
 import {
   LayoutDashboard, Boxes, PlusCircle, Library, Star, Download, Users,
-  Layers, History, Bell, TrendingUp, ChevronDown, Menu, ShieldCheck, LogOut, Crown, WifiOff,
+  Layers, History, Bell, TrendingUp, ChevronDown, Menu, ShieldCheck, LogOut, Crown, WifiOff, Search,
 } from 'lucide-react';
 import { api } from '../../api/client';
 import { useAuth } from '../../stores/auth';
@@ -17,6 +17,7 @@ const primaryNav = [
   { to: '/', label: 'Tableau de bord', short: 'Bord', Icon: LayoutDashboard, end: true },
   { to: '/collection', label: 'Collection', short: 'Collec', Icon: Boxes, end: false },
   { to: '/sets', label: 'Extensions', short: 'Sets', Icon: Library, end: false },
+  { to: '/search', label: 'Recherche', short: 'Cherche', Icon: Search, end: false, sheet: true },
   // `match` : la vérification de liste (/deck) est rattachée à Decks
   { to: '/decks', label: 'Decks', short: 'Decks', Icon: Layers, end: false, match: '/deck' },
   // `sheet` : rangé dans la feuille « Plus » en mobile (barre basse déjà pleine)
@@ -26,7 +27,7 @@ const primaryNav = [
   { to: '/wishlist', label: 'Wishlist', short: 'Wishlist', Icon: Star, end: false },
 ];
 // Barre desktop : groupes séparés par un filet (consulter | saisir et suivre)
-const navGroups = [primaryNav.slice(0, 5), primaryNav.slice(5)];
+const navGroups = [primaryNav.slice(0, 6), primaryNav.slice(6)];
 
 const tabClass = (active) =>
   `relative flex items-center px-2 lg:px-3 text-sm whitespace-nowrap after:absolute after:inset-x-2 lg:after:inset-x-3 after:bottom-0 after:h-0.5 after:rounded-full ${

@@ -68,6 +68,70 @@ router.get('/search', requireAuth, async (req, res, next) => {
   }
 });
 
+// GET /api/cards/advanced?q=&owned=all|owned|missing&page=
+// Recherche avancée sur toutes les cartes Scryfall (une ligne par carte), chacune avec le
+// nombre d'exemplaires possédés, toutes éditions confondues (même oracle_id).
+// Possédées / Manquantes : on enchaîne les pages Scryfall jusqu'à ADV_ENOUGH cartes retenues,
+// au plus ADV_MAX_PAGES par appel ; `nextPage` dit où reprendre.
+const ADV_MAX_PAGES = 5;
+const ADV_ENOUGH = 50;
+const oracleOf = (raw) => raw.oracle_id || raw.card_faces?.[0]?.oracle_id || null;
+
+router.get('/advanced', requireAuth, async (req, res, next) => {
+  try {
+    const q = String(req.query.q || '').trim().slice(0, 1000);
+    const owned = ['owned', 'missing'].includes(req.query.owned) ? req.query.owned : 'all';
+    const start = Math.max(1, Number.parseInt(req.query.page, 10) || 1);
+    if (!q) return res.json({ cards: [], total: 0, nextPage: null, scanned: 0 });
+
+    const cards = [];
+    let total = 0;
+    let page = start;
+    let nextPage = null;
+    do {
+      const p = page;
+      // Même clé que /search (unique=cards, ordre par nom) : le cache est partagé.
+      // eslint-disable-next-line no-await-in-loop
+      const data = await cached(`scry:search:cards:${q}:${p}`, 3600, () => scryfall.searchCards(q, p));
+      if (!data) break;
+      total = data.total_cards;
+      const ids = [...new Set(data.data.map(oracleOf).filter(Boolean))];
+      // eslint-disable-next-line no-await-in-loop
+      const { rows } = await query(
+        `SELECT c.oracle_id, SUM(e.quantity)::int AS n
+           FROM collection_entries e JOIN cards c ON c.id = e.card_id
+          WHERE e.user_id = $1 AND c.oracle_id = ANY($2::uuid[])
+          GROUP BY c.oracle_id`,
+        [req.user.id, ids],
+      );
+      const counts = new Map(rows.map((r) => [r.oracle_id, r.n]));
+      for (const raw of data.data) {
+        const n = counts.get(oracleOf(raw)) || 0;
+        if (owned === 'all' || (owned === 'owned') === (n > 0)) {
+          cards.push({ ...toClientCard(raw), oracle_id: oracleOf(raw), type_line: raw.type_line, owned: n });
+        }
+      }
+      nextPage = data.has_more ? p + 1 : null;
+      page += 1;
+    } while (owned !== 'all' && nextPage && cards.length < ADV_ENOUGH && page < start + ADV_MAX_PAGES);
+
+    res.json({ cards, total, nextPage, scanned: page - start });
+  } catch (err) {
+    if (err.status === 400) return res.status(400).json({ error: 'Recherche invalide : vérifie la syntaxe Scryfall.' });
+    next(err);
+  }
+});
+
+// GET /api/cards/creature-types   (catalogue Scryfall, cache Redis 24 h)
+router.get('/creature-types', requireAuth, async (req, res, next) => {
+  try {
+    const data = await cached('scry:catalog:creature-types', 86400, () => scryfall.getCatalog('creature-types'));
+    res.json({ types: data?.data || [] });
+  } catch (err) {
+    next(err);
+  }
+});
+
 // GET /api/cards/prints?name=...   (toutes les éditions d'une carte)
 router.get('/prints', requireAuth, async (req, res, next) => {
   try {

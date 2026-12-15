@@ -77,6 +77,11 @@ export function searchCards(query, page = 1, { unique = 'cards', order = 'name',
   return request(`/cards/search?q=${q}&unique=${unique}&order=${order}&dir=${dir}&page=${page}&include_multilingual=true`);
 }
 
+/** GET /catalog/:name (ex. creature-types) → { data: string[] } */
+export function getCatalog(name) {
+  return request(`/catalog/${encodeURIComponent(name)}`);
+}
+
 export function getCard(scryfallId) {
   return request(`/cards/${encodeURIComponent(scryfallId)}`);
 }

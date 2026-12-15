@@ -1,7 +1,7 @@
 # Roadmap MTG Collector
 
 > Backlog actif. L'historique détaillé est archivé dans `_archives/`.
-> Dernière mise à jour : 2026-12-10.
+> Dernière mise à jour : 2026-12-14.
 
 ## Contexte
 
@@ -18,6 +18,14 @@ Backlog consolidé : plans nommés d'après leur issue GitHub (voir `doc/roadmap
 Plan : [`66-decks-versions-manquantes-stats.md`](66-decks-versions-manquantes-stats.md)
 
 Dupliquer un deck, versions (enregistrer, comparer, restaurer), coût des manquantes dans Vérif deck, statistiques de mana et Game Changers, mulligan.
+
+---
+
+### [Issue: #68] Recherche avancée : toutes les cartes, possédées ou manquantes [PRIORITÉ: MOYENNE] [Complexité: M] 🟢
+
+Plan : [`68-recherche-avancee.md`](68-recherche-avancee.md)
+
+Page « Recherche » : critères (types, sous-type de créature, mots-clés, texte, couleurs, coût, rareté, édition, format, syntaxe Scryfall) sur toutes les cartes Scryfall, badge des exemplaires possédés, filtre Possédées / Manquantes, ajout à la wishlist.
 
 ---
 
