@@ -140,7 +140,7 @@ export default function CardModal() {
               const src = showBack && back ? back : card.image;
               if (!src) return null;
               return (
-                <div className="md:w-80 lg:w-[28rem] shrink-0 self-start">
+                <div className="md:w-72 lg:w-[25rem] shrink-0 self-start">
                   <img loading="lazy" src={src} alt={card.name} className="w-full rounded-[4.75%/3.5%] shadow-xl shadow-black/50" />
                   {back && (
                     <button type="button" onClick={() => setShowBack((v) => !v)}
@@ -153,29 +153,29 @@ export default function CardModal() {
             })()}
             <div className="flex-1 min-w-0">
               <div className="flex items-baseline justify-between gap-2">
-                <h2 className="font-display text-2xl font-semibold leading-tight text-slate-50">{card.name}</h2>
-                <span className="text-sm text-slate-400"><Mana cost={card.mana_cost} /></span>
+                <h2 className="font-display text-3xl font-semibold leading-tight text-slate-50">{card.name}</h2>
+                <span className="text-base text-slate-400"><Mana cost={card.mana_cost} /></span>
               </div>
-              <div className="text-xs text-slate-400 mt-0.5">
+              <div className="text-sm text-slate-400 mt-0.5">
                 {card.type_line} · <span className="uppercase">{card.set} #{card.collector_number}</span> · <span className="capitalize">{card.rarity}</span>
               </div>
 
               {card.oracle_text && (
-                <p className="text-sm text-slate-200 whitespace-pre-line mt-3">{card.oracle_text}</p>
+                <p className="text-base text-slate-200 whitespace-pre-line mt-3">{card.oracle_text}</p>
               )}
               {faces?.length > 1 && (
                 <div className="mt-3 space-y-2">
                   {faces.map((f, i) => (
                     <div key={i} className="border-t border-slate-700 pt-2">
-                      <div className="text-sm font-semibold">{f.name} <span className="text-xs text-slate-400"><Mana cost={f.mana_cost} /></span></div>
-                      <div className="text-xs text-slate-400">{f.type_line}</div>
-                      {f.oracle_text && <p className="text-sm text-slate-200 whitespace-pre-line mt-1">{f.oracle_text}</p>}
+                      <div className="text-base font-semibold">{f.name} <span className="text-sm text-slate-400"><Mana cost={f.mana_cost} /></span></div>
+                      <div className="text-sm text-slate-400">{f.type_line}</div>
+                      {f.oracle_text && <p className="text-base text-slate-200 whitespace-pre-line mt-1">{f.oracle_text}</p>}
                     </div>
                   ))}
                 </div>
               )}
 
-              <div className="flex gap-4 text-sm mt-3">
+              <div className="flex gap-4 text-base mt-3">
                 <CardPrice card={card} />
                 {card.prices?.usd && <span className="text-slate-400">${card.prices.usd}</span>}
               </div>
@@ -185,19 +185,19 @@ export default function CardModal() {
                 const others = printings.filter((p) => p.scryfall_id !== scryfallId);
                 const total = printings.reduce((n, p) => n + p.nonfoil + p.foil, 0);
                 return (
-                  <div className="mt-3 text-sm">
+                  <div className="mt-3 text-base">
                     {/* Possession de la carte, toutes éditions confondues, puis détail de cette édition */}
                     <div className="text-slate-200">
                       {total > 0
                         ? <>Dans ta collection : <span className="font-semibold text-emerald-400">{total}</span> exemplaire(s), toutes éditions</>
                         : <span className="text-slate-400">Pas dans ta collection</span>}
                     </div>
-                    <div className="text-slate-400 text-xs mt-0.5">
+                    <div className="text-slate-400 text-sm mt-0.5">
                       Cette édition : <span className="font-semibold text-slate-300">{here?.nonfoil || 0}</span> normale(s)
                       {' · '}<span className="font-semibold text-gold-400">{here?.foil || 0}</span> foil
                     </div>
                     {others.length > 0 && (
-                      <ul className="mt-1 text-xs text-slate-400 space-y-0.5">
+                      <ul className="mt-1 text-sm text-slate-400 space-y-0.5">
                         {others.map((p) => (
                           <li key={p.scryfall_id}>
                             <button type="button" onClick={() => open(p.scryfall_id)} className="hover:text-indigo-300 text-left">
@@ -209,7 +209,7 @@ export default function CardModal() {
                       </ul>
                     )}
                     {decks.length > 0 && (
-                      <div className="mt-2 text-xs text-slate-300 flex flex-wrap items-center gap-x-2 gap-y-1">
+                      <div className="mt-2 text-sm text-slate-300 flex flex-wrap items-center gap-x-2 gap-y-1">
                         <Layers size={13} className="text-gold-400" aria-hidden="true" />
                         Utilisée dans :
                         {decks.map((dk) => (
@@ -223,33 +223,33 @@ export default function CardModal() {
 
               <div className="mt-3 flex flex-wrap items-center gap-2">
                 <button type="button" onClick={addToWishlist}
-                  className="text-sm flex items-center gap-1.5 rounded bg-slate-700 hover:bg-slate-600 px-3 py-1"><Star size={14} /> Wishlist</button>
+                  className="text-base flex items-center gap-1.5 rounded bg-slate-700 hover:bg-slate-600 px-3 py-1"><Star size={14} /> Wishlist</button>
                 <button type="button" onClick={() => setShowAlert((v) => !v)}
-                  className="text-sm flex items-center gap-1.5 rounded bg-slate-700 hover:bg-slate-600 px-3 py-1"><Bell size={14} /> Alerte prix</button>
-                {wishMsg && <span className="text-xs text-slate-400">{wishMsg}</span>}
-                {alertMsg && <span className="text-xs text-slate-400">{alertMsg}</span>}
+                  className="text-base flex items-center gap-1.5 rounded bg-slate-700 hover:bg-slate-600 px-3 py-1"><Bell size={14} /> Alerte prix</button>
+                {wishMsg && <span className="text-sm text-slate-400">{wishMsg}</span>}
+                {alertMsg && <span className="text-sm text-slate-400">{alertMsg}</span>}
               </div>
 
               {showAlert && (
                 <div className="mt-2 flex flex-wrap items-center gap-2 bg-slate-900 rounded p-2">
                   <select value={alertDir} onChange={(e) => setAlertDir(e.target.value)} aria-label="Sens de l'alerte"
-                    className="rounded bg-slate-800 border border-edge px-2 py-1 text-sm">
+                    className="rounded bg-slate-800 border border-edge px-2 py-1 text-base">
                     <option value="below">Prévenir si le prix descend sous</option>
                     <option value="above">Prévenir si le prix monte au-dessus de</option>
                   </select>
                   <input
                     type="number" step="0.01" min="0" value={alertThreshold}
                     onChange={(e) => setAlertThreshold(e.target.value)}
-                    placeholder="€" aria-label="Seuil en euros" className="w-24 rounded bg-slate-800 border border-edge px-2 py-1 text-sm"
+                    placeholder="€" aria-label="Seuil en euros" className="w-24 rounded bg-slate-800 border border-edge px-2 py-1 text-base"
                   />
                   <button type="button" onClick={createAlert}
-                    className="text-sm rounded bg-indigo-600 hover:bg-indigo-500 text-slate-900 px-3 py-1">Créer</button>
+                    className="text-base rounded bg-indigo-600 hover:bg-indigo-500 text-slate-900 px-3 py-1">Créer</button>
                 </div>
               )}
 
               {priceSeries && (
                 <div className="mt-4">
-                  <h3 className="text-sm font-semibold text-slate-300 mb-1">
+                  <h3 className="text-base font-semibold text-slate-300 mb-1">
                     Évolution du prix (EUR{priceSeries.foil ? ', foil' : ''})
                   </h3>
                   <LineChart points={priceSeries.points} />
@@ -257,15 +257,15 @@ export default function CardModal() {
               )}
 
               <div className="mt-4">
-                <h3 className="text-sm font-semibold text-slate-300 mb-1">
+                <h3 className="text-base font-semibold text-slate-300 mb-1">
                   Rulings {rulings.length > 0 && <span className="text-slate-500">({rulings.length})</span>}
                 </h3>
                 {rulings.length === 0 ? (
-                  <p className="text-xs text-slate-500">Aucun ruling pour cette carte.</p>
+                  <p className="text-sm text-slate-500">Aucun ruling pour cette carte.</p>
                 ) : (
                   <ul className="space-y-2">
                     {rulings.map((r, i) => (
-                      <li key={i} className="text-xs text-slate-300">
+                      <li key={i} className="text-sm text-slate-300">
                         <span className="text-slate-500">{r.published_at} — </span>{r.comment}
                       </li>
                     ))}
