@@ -132,7 +132,7 @@ export default function DeckCheck() {
         <>
           <div className="rounded-xl border border-white/[0.06] bg-slate-800 p-3 mb-3 text-sm">
             {result.summary.missingDistinct === 0 ? (
-              <span className="text-emerald-400 font-semibold">
+              <span className="text-gain-400 font-semibold">
                 ✓ Deck complet — tu possèdes toutes les cartes ({result.summary.distinct} différentes).
               </span>
             ) : (
@@ -201,7 +201,7 @@ export default function DeckCheck() {
                       </td>
                       <td className="p-2 text-right text-slate-400">{c.needed}</td>
                       <td className="p-2 text-right text-slate-300">{c.owned}</td>
-                      <td className={`p-2 text-right font-semibold ${lacking ? 'text-rose-400' : 'text-emerald-400'}`}>
+                      <td className={`p-2 text-right font-semibold ${lacking ? 'text-rose-400' : 'text-gain-400'}`}>
                         {lacking ? c.missing : '✓'}
                       </td>
                       <td className="p-2 text-right text-slate-300 whitespace-nowrap">
@@ -213,7 +213,7 @@ export default function DeckCheck() {
                 })}
                 {!rows.length && (
                   <tr><td colSpan={5} className="p-4 text-center text-slate-500">
-                    {onlyMissing ? 'Aucune carte manquante 🎉' : 'Aucune carte.'}
+                    {onlyMissing ? 'Aucune carte manquante.' : 'Aucune carte.'}
                   </td></tr>
                 )}
               </tbody>

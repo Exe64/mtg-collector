@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { Activity, TrendingDown, TrendingUp } from 'lucide-react';
 import { api } from '../api/client';
 import { useCardModal } from '../stores/cardModal';
 
@@ -125,9 +126,9 @@ export default function Movements() {
         <div className="text-center text-slate-500 py-12">Pas encore de données.</div>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-          <Column title="📈 Hausses" items={data.gainers || []} empty="Aucune hausse sur la période." onOpen={openCard} />
-          <Column title="📉 Baisses" items={data.losers || []} empty="Aucune baisse sur la période." onOpen={openCard} />
-          <Column title={`🚀 Variations ≥ ${threshold}%`} items={data.spikes || []}
+          <Column title={<><TrendingUp size={14} className="inline -mt-0.5" /> Hausses</>} items={data.gainers || []} empty="Aucune hausse sur la période." onOpen={openCard} />
+          <Column title={<><TrendingDown size={14} className="inline -mt-0.5" /> Baisses</>} items={data.losers || []} empty="Aucune baisse sur la période." onOpen={openCard} />
+          <Column title={<><Activity size={14} className="inline -mt-0.5" /> Variations ≥ {threshold}%</>} items={data.spikes || []}
             empty="Aucune variation au seuil (ou historique insuffisant)." onOpen={openCard} />
         </div>
       )}

@@ -1,5 +1,6 @@
-import { Pencil, Trash2 } from 'lucide-react';
+import { MapPin, Pencil, Trash2 } from 'lucide-react';
 import { useCardModal } from '../../stores/cardModal';
+import { useConfirm } from '../ui/useConfirm';
 import { CONDITIONS, identityStyle } from '../../constants';
 
 const FINISHES = ['nonfoil', 'foil', 'etched'];
@@ -42,9 +43,10 @@ function Th({ col, label, align = 'left', extra = '', sort, order, onSort }) {
 
 export default function CollectionTable({ entries, onUpdate, onDelete, onEdit, sort, order, onSort, selected, onToggleSelect, onSetMany }) {
   const openCard = useCardModal((s) => s.open);
+  const [confirm, confirmDialog] = useConfirm();
 
-  const confirmDelete = (e) => {
-    if (window.confirm(`Supprimer « ${e.card.name} » (${e.finish}, ${e.condition}) de ta collection ?`)) {
+  const confirmDelete = async (e) => {
+    if (await confirm(`Supprimer « ${e.card.name} » de ta collection ?`, { body: `${e.finish}, ${e.condition}`, action: 'Supprimer', danger: true })) {
       onDelete(e.id);
     }
   };
@@ -57,6 +59,7 @@ export default function CollectionTable({ entries, onUpdate, onDelete, onEdit, s
 
   return (
     <>
+      {confirmDialog}
       {/* Mobile : cartes empilées */}
       <ul className="sm:hidden space-y-2">
         {entries.map((e) => (
@@ -70,7 +73,7 @@ export default function CollectionTable({ entries, onUpdate, onDelete, onEdit, s
                   <span className={`text-xs uppercase ${RARITY_COLORS[e.card.rarity] || 'text-slate-400'}`}>
                     {e.card.set} · {e.card.rarity}
                   </span>
-                  {e.location && <span className="block text-[10px] text-slate-500 truncate">📍 {e.location}</span>}
+                  {e.location && <span className="block text-[10px] text-slate-500 truncate"><MapPin size={10} className="inline -mt-0.5" /> {e.location}</span>}
                 </span>
               </button>
               <span className="text-emerald-400 text-sm whitespace-nowrap">{e.total_price_eur ?? '—'} €</span>
@@ -127,7 +130,7 @@ export default function CollectionTable({ entries, onUpdate, onDelete, onEdit, s
                     {e.card.image_small && <img loading="lazy" src={e.card.image_small} alt="" className="w-8 rounded-sm shrink-0" />}
                     <span className="min-w-0">
                       <span className="block truncate">{e.card.name}</span>
-                      {e.location && <span className="block text-[10px] text-slate-500 truncate">📍 {e.location}</span>}
+                      {e.location && <span className="block text-[10px] text-slate-500 truncate"><MapPin size={10} className="inline -mt-0.5" /> {e.location}</span>}
                     </span>
                   </button>
                 </td>

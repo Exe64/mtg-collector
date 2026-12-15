@@ -1,5 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
+import { Hourglass } from 'lucide-react';
 import { api } from '../../api/client';
+import { useConfirm } from '../ui/useConfirm';
 
 const fmtDate = (d) => (d ? new Date(d).toLocaleString('fr-FR') : '—');
 
@@ -63,7 +65,7 @@ export function ReleaseNotes({ text }) {
 function RunResult({ status }) {
   if (!status || status.state === 'running') return null;
   // skipped = nothing to do (already up to date): neutral, not a failure.
-  const tone = { succeeded: 'text-emerald-400', rolled_back: 'text-gold-300', failed: 'text-rose-400' }[status.state] || 'text-slate-400';
+  const tone = { succeeded: 'text-gain-400', rolled_back: 'text-gold-300', failed: 'text-rose-400' }[status.state] || 'text-slate-400';
   const icon = { succeeded: '✓', rolled_back: '↺', failed: '✗' }[status.state] || '•';
   return (
     <p className={`text-xs ${tone}`}>
@@ -79,6 +81,7 @@ export default function UpdateCard() {
   const [watching, setWatching] = useState(null);  // requestedAt (server time) of the request sent from this page
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState(null);
+  const [confirm, confirmDialog] = useConfirm();
 
   const loadInfo = useCallback(async (force = false) => {
     const r = force ? await api('/admin/updates/check', { method: 'POST' }) : await api('/admin/updates');
@@ -127,12 +130,16 @@ export default function UpdateCard() {
 
   async function apply() {
     const to = info.latest.version;
-    if (!window.confirm(
-      `Mettre à jour vers v${to} ?\n\n`
-      + "• Une sauvegarde de la base est faite d'abord.\n"
-      + "• L'application est indisponible 1 à 3 minutes.\n"
-      + '• En cas d\'échec, la version et les données actuelles sont restaurées automatiquement.',
-    )) return;
+    if (!await confirm(`Mettre à jour vers v${to} ?`, {
+      action: 'Mettre à jour',
+      body: (
+        <ul className="list-disc pl-5 space-y-1">
+          <li>Une sauvegarde de la base est faite d'abord.</li>
+          <li>L'application est indisponible 1 à 3 minutes.</li>
+          <li>En cas d'échec, la version et les données actuelles sont restaurées automatiquement.</li>
+        </ul>
+      ),
+    })) return;
     setBusy(true); setMsg(null);
     try {
       const { requestedAt } = await api('/admin/updates/apply', { method: 'POST' });
@@ -155,7 +162,7 @@ export default function UpdateCard() {
     return (
       <section className="bg-slate-800/50 border border-white/[0.06] rounded-xl p-4 space-y-2">
         <h2 className="text-sm font-semibold text-slate-300">Version</h2>
-        <p className="text-sm text-gold-200" aria-hidden>⏳ Service indisponible (mise à jour en cours ?) — nouvel essai automatique…</p>
+        <p className="text-sm text-gold-200" aria-hidden><Hourglass size={14} className="inline -mt-0.5" /> Service indisponible (mise à jour en cours ?) — nouvel essai automatique…</p>
         {live}
       </section>
     );
@@ -167,6 +174,7 @@ export default function UpdateCard() {
 
   return (
     <section className="bg-slate-800/50 border border-white/[0.06] rounded-xl p-4 space-y-3">
+      {confirmDialog}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-sm font-semibold text-slate-300">Version</h2>
         <button type="button" onClick={check} disabled={busy || inProgress}
@@ -190,7 +198,7 @@ export default function UpdateCard() {
       {live}
       {progressText && (
         <div className="rounded-lg border border-gold-500/30 bg-gold-500/5 p-3 text-sm text-gold-200 space-y-1" aria-hidden>
-          <p>⏳ {progressText}</p>
+          <p><Hourglass size={14} className="inline -mt-0.5" /> {progressText}</p>
           {agentSilent && (
             <p className="text-xs text-slate-400">
               L&apos;agent n&apos;a pas pris la demande en charge : vérifier sur le serveur <code>systemctl status mtg-updater.path</code>.
@@ -202,7 +210,7 @@ export default function UpdateCard() {
       {!inProgress && !watching && <RunResult status={agent?.status} />}
 
       {finishedNewer && !watching && (
-        <p className="text-xs text-emerald-400">
+        <p className="text-xs text-gain-400">
           Nouvelle version installée.{' '}
           <button type="button" onClick={reloadToNewBuild} className="underline">Recharger la page</button>
         </p>

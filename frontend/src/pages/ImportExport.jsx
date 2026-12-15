@@ -147,7 +147,7 @@ export default function ImportExport() {
         {preview2 && (
           <div className="text-sm bg-slate-900 rounded p-3 space-y-1">
             <div className="text-slate-300 font-medium">Aperçu (rien n'a été importé)</div>
-            <div className="text-emerald-400">{preview2.resolvedLocally} résolues localement (rapides)</div>
+            <div className="text-gain-400">{preview2.resolvedLocally} résolues localement (rapides)</div>
             {preview2.needsScryfall > 0 && <div className="text-amber-400">{preview2.needsScryfall} nécessiteront un appel Scryfall (plus lent)</div>}
             {preview2.invalid > 0 && <div className="text-rose-400">{preview2.invalid} ligne(s) invalide(s)</div>}
             <div className="text-xs text-slate-500">Total : {preview2.total} lignes</div>
@@ -156,7 +156,7 @@ export default function ImportExport() {
 
         {report && (
           <div className="text-sm bg-slate-900 rounded p-3 space-y-2">
-            <div className="text-emerald-400">{report.imported} carte(s) importée(s)</div>
+            <div className="text-gain-400">{report.imported} carte(s) importée(s)</div>
             {report.skipped > 0 && <div className="text-amber-400">{report.skipped} ligne(s) en erreur</div>}
             {report.errors?.length > 0 && (
               <ul className="text-xs text-slate-400 max-h-40 overflow-auto space-y-0.5">

@@ -1,20 +1,28 @@
 import { useState, useEffect, useCallback } from 'react';
+import { Crown, Eraser, Euro, Hourglass, Languages, Lock, RefreshCw } from 'lucide-react';
 import { api } from '../api/client';
 import { useAuth } from '../stores/auth';
+import { useConfirm } from '../components/ui/useConfirm';
 import UpdateCard from '../components/admin/UpdateCard';
 import SupportCard from '../components/admin/SupportCard';
 
 const fmtDate = (d) => (d ? new Date(d).toLocaleString('fr-FR') : '—');
 const fmtSize = (b) => (b ? `${(b / 1e6).toFixed(1)} Mo` : '—');
 
+// Colour plus text: the state must not depend on colour alone.
 function Dot({ ok }) {
-  return <span className={`inline-block w-2.5 h-2.5 rounded-full ${ok ? 'bg-emerald-500' : 'bg-rose-500'}`} />;
+  return (
+    <span className={`inline-flex items-center gap-1.5 text-xs ${ok ? 'text-gain-400' : 'text-rose-400'}`}>
+      <span aria-hidden className={`inline-block w-2.5 h-2.5 rounded-full ${ok ? 'bg-gain-500' : 'bg-rose-500'}`} />
+      {ok ? 'en ligne' : 'hors ligne'}
+    </span>
+  );
 }
 
 function JobLine({ label, job, runningLabel, staleCards = false }) {
   // Dernière réussite et dernier échec viennent de la base : ils survivent aux redémarrages (#64).
   let state = <span className="text-slate-500">jamais lancé</span>;
-  if (job?.running) state = <span className="text-gold-300">⏳ {runningLabel} (depuis {fmtDate(job.startedAt)})</span>;
+  if (job?.running) state = <span className="text-gold-300"><Hourglass size={12} className="inline -mt-0.5" /> {runningLabel} (depuis {fmtDate(job.startedAt)})</span>;
   else if (job?.lastFailAt && (!job.lastOkAt || new Date(job.lastFailAt) > new Date(job.lastOkAt))) {
     state = (
       <span className="text-rose-400 text-right">
@@ -27,7 +35,7 @@ function JobLine({ label, job, runningLabel, staleCards = false }) {
     // que Scryfall ne connaît plus — leur prix affiché date du passage précédent.
     // Réservé au job de prix : d'autres jobs renvoient aussi un `failed`, qui n'y compte pas des cartes.
     const stale = staleCards ? (job.info?.failed || 0) + (job.info?.notFound || 0) : 0;
-    state = <span className="text-emerald-400">✓ terminé {fmtDate(job.lastOkAt)}{stale > 0 && <span className="text-gold-300"> · {stale} carte(s) non mise(s) à jour</span>}</span>;
+    state = <span className="text-gain-400">✓ terminé {fmtDate(job.lastOkAt)}{stale > 0 && <span className="text-gold-300"> · {stale} carte(s) non mise(s) à jour</span>}</span>;
   }
   return <div className="flex justify-between gap-2 text-xs"><span className="text-slate-400">{label}</span>{state}</div>;
 }
@@ -38,6 +46,7 @@ export default function Accounts() {
   const [form, setForm] = useState({ email: '', password: '', display_name: '', is_admin: false });
   const [error, setError] = useState(null);
   const [msg, setMsg] = useState(null);
+  const [confirm, confirmDialog] = useConfirm();
   const [busy, setBusy] = useState(false);
 
   const [status, setStatus] = useState(null);
@@ -117,7 +126,7 @@ export default function Accounts() {
   }
 
   async function remove(id, email) {
-    if (!window.confirm(`Supprimer le compte ${email} ? Sa collection sera effacée.`)) return;
+    if (!await confirm(`Supprimer le compte ${email} ?`, { body: 'Sa collection sera effacée.', action: 'Supprimer', danger: true })) return;
     try {
       await api(`/auth/users/${id}`, { method: 'DELETE' });
       load();
@@ -127,7 +136,7 @@ export default function Accounts() {
   }
 
   async function revokeSessions(id, email) {
-    if (!window.confirm(`Déconnecter ${email} de toutes ses sessions ?`)) return;
+    if (!await confirm(`Déconnecter ${email} de toutes ses sessions ?`, { action: 'Déconnecter' })) return;
     setError(null);
     try {
       const { revoked } = await api(`/admin/users/${id}/revoke-sessions`, { method: 'POST' });
@@ -143,6 +152,7 @@ export default function Accounts() {
 
   return (
     <div className="space-y-6">
+      {confirmDialog}
       <h1 className="page-title">Administration</h1>
       {error && <div className="text-sm text-rose-400 bg-rose-950/40 rounded p-2">{error}</div>}
 
@@ -167,7 +177,7 @@ export default function Accounts() {
                 <span className="text-slate-400">Dernière sauvegarde</span>
                 <span>
                   {status.backup
-                    ? <>{fmtDate(status.backup.at)} · {fmtSize(status.backup.sizeBytes)} {status.backup.encrypted && '🔒'} · {status.backup.count} fichier(s)</>
+                    ? <>{fmtDate(status.backup.at)} · {fmtSize(status.backup.sizeBytes)} {status.backup.encrypted && <Lock size={12} className="inline -mt-0.5" aria-label="chiffrée" aria-hidden={false} role="img" />} · {status.backup.count} fichier(s)</>
                     : <span className="text-slate-500">dossier non monté / aucune</span>}
                   {status.backup?.stale && <span className="text-rose-400"> · plus de 48 h : la sauvegarde ne tourne plus</span>}
                 </span>
@@ -179,7 +189,7 @@ export default function Accounts() {
                   {status.restoreTest && (
                     <>
                       {fmtDate(status.restoreTest.at)} ·{' '}
-                      <span className={status.restoreTest.ok ? 'text-emerald-400' : 'text-rose-400'}>
+                      <span className={status.restoreTest.ok ? 'text-gain-400' : 'text-rose-400'}>
                         {status.restoreTest.ok ? 'réussi' : 'échec'} : {status.restoreTest.message}
                       </span>
                       {status.restoreTest.stale && <span className="text-rose-400"> · plus de 8 jours : le test ne tourne plus</span>}
@@ -197,24 +207,24 @@ export default function Accounts() {
         <h2 className="text-sm font-semibold text-slate-300 mb-3">Actions</h2>
         <div className="flex flex-wrap gap-2">
           <button type="button" onClick={() => runAction('sync-bulk', 'Sync bulk-data')} disabled={jobRunning('sync-bulk')}
-            className="rounded-md bg-slate-700 hover:bg-slate-600 disabled:opacity-50 px-3 py-2 text-sm">
-            🔄 {jobRunning('sync-bulk') ? 'Sync en cours…' : 'Sync bulk-data'}
+            className="rounded-md bg-slate-700 hover:bg-slate-600 disabled:opacity-50 px-3 py-2 text-sm inline-flex items-center gap-1.5">
+            <RefreshCw size={14} /> {jobRunning('sync-bulk') ? 'Sync en cours…' : 'Sync bulk-data'}
           </button>
           <button type="button" onClick={() => runAction('sync-fr', 'Sync noms FR')} disabled={jobRunning('sync-fr')}
-            className="rounded-md bg-slate-700 hover:bg-slate-600 disabled:opacity-50 px-3 py-2 text-sm">
-            🇫🇷 {jobRunning('sync-fr') ? 'Sync FR en cours…' : 'Sync noms FR'}
+            className="rounded-md bg-slate-700 hover:bg-slate-600 disabled:opacity-50 px-3 py-2 text-sm inline-flex items-center gap-1.5">
+            <Languages size={14} /> {jobRunning('sync-fr') ? 'Sync FR en cours…' : 'Sync noms FR'}
           </button>
           <button type="button" onClick={() => runAction('price-job', 'MAJ prix')} disabled={jobRunning('price-job')}
-            className="rounded-md bg-slate-700 hover:bg-slate-600 disabled:opacity-50 px-3 py-2 text-sm">
-            💶 {jobRunning('price-job') ? 'MAJ en cours…' : 'MAJ des prix'}
+            className="rounded-md bg-slate-700 hover:bg-slate-600 disabled:opacity-50 px-3 py-2 text-sm inline-flex items-center gap-1.5">
+            <Euro size={14} /> {jobRunning('price-job') ? 'MAJ en cours…' : 'MAJ des prix'}
           </button>
           <button type="button" onClick={() => runAction('commander-cache', 'Cache commandants')} disabled={jobRunning('commander-cache')}
-            className="rounded-md bg-slate-700 hover:bg-slate-600 disabled:opacity-50 px-3 py-2 text-sm">
-            👑 {jobRunning('commander-cache') ? 'Cache en cours…' : 'Cache commandants (EDHREC)'}
+            className="rounded-md bg-slate-700 hover:bg-slate-600 disabled:opacity-50 px-3 py-2 text-sm inline-flex items-center gap-1.5">
+            <Crown size={14} /> {jobRunning('commander-cache') ? 'Cache en cours…' : 'Cache commandants (EDHREC)'}
           </button>
           <button type="button" onClick={() => runAction('flush-cache', 'Vider le cache')}
-            className="rounded-md bg-slate-700 hover:bg-slate-600 px-3 py-2 text-sm">
-            🧹 Vider le cache
+            className="rounded-md bg-slate-700 hover:bg-slate-600 px-3 py-2 text-sm inline-flex items-center gap-1.5">
+            <Eraser size={14} /> Vider le cache
           </button>
         </div>
         {actionMsg && <p className="text-xs text-slate-300 mt-2">{actionMsg}</p>}
@@ -275,7 +285,7 @@ export default function Accounts() {
               className="rounded-md bg-indigo-600 hover:bg-indigo-500 text-slate-900 disabled:opacity-50 px-4 py-2 text-sm">
               {busy ? '…' : 'Créer le compte'}
             </button>
-            {msg && <span className="text-xs text-emerald-400">{msg}</span>}
+            {msg && <span className="text-xs text-gain-400">{msg}</span>}
           </div>
         </form>
       </section>

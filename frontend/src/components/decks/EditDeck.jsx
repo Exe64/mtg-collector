@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { CopyPlus, Trash2 } from 'lucide-react';
 import { api } from '../../api/client';
 import Modal from '../ui/Modal';
+import { useConfirm } from '../ui/useConfirm';
 import { FORMATS } from './logic';
 import { CloseButton, field, modalClass } from './ui';
 
@@ -13,6 +14,7 @@ export default function EditDeck({ deck, onClose, onSaved }) {
   const [format, setFormat] = useState(deck.format);
   const [notes, setNotes] = useState(deck.notes || '');
   const [error, setError] = useState(null);
+  const [confirm, confirmDialog] = useConfirm();
 
   async function save(e) {
     e.preventDefault();
@@ -36,7 +38,7 @@ export default function EditDeck({ deck, onClose, onSaved }) {
   }
 
   async function remove() {
-    if (!window.confirm(`Supprimer le deck « ${deck.name} » ? Ta collection n'est pas modifiée.`)) return;
+    if (!await confirm(`Supprimer le deck « ${deck.name} » ?`, { body: "Ta collection n'est pas modifiée.", action: 'Supprimer', danger: true })) return;
     try {
       await api(`/decks/${deck.id}`, { method: 'DELETE' });
       navigate('/decks', { replace: true });
@@ -78,6 +80,7 @@ export default function EditDeck({ deck, onClose, onSaved }) {
           <button type="submit" className="rounded-md bg-indigo-600 hover:bg-indigo-500 text-slate-900 px-4 py-2 text-sm">Enregistrer</button>
         </div>
       </form>
+      {confirmDialog}
     </Modal>
   );
 }

@@ -55,7 +55,7 @@ function Discord() {
       </p>
       {configured && (
         <div className="flex flex-wrap items-center gap-2 mb-3">
-          <span className="text-sm text-emerald-400 mr-auto">Webhook enregistré</span>
+          <span className="text-sm text-gain-400 mr-auto">Webhook enregistré</span>
           <button type="button" onClick={sendTest} disabled={busy} className="btn-outline disabled:opacity-50">Envoyer un test</button>
           <button type="button" onClick={remove} disabled={busy} className="rounded-md px-3 py-2 text-sm text-rose-400 hover:text-rose-300 disabled:opacity-50">Retirer</button>
         </div>
@@ -75,7 +75,7 @@ function Discord() {
         </label>
         <button type="submit" disabled={busy} className="rounded-md bg-indigo-600 hover:bg-indigo-500 text-slate-900 px-4 py-2 text-sm disabled:opacity-50">Enregistrer</button>
       </form>
-      <p role="status" className={`mt-2 text-xs min-h-4 ${status?.ok ? 'text-emerald-400' : 'text-rose-400'}`}>{status?.text}</p>
+      <p role="status" className={`mt-2 text-xs min-h-4 ${status?.ok ? 'text-gain-400' : 'text-rose-400'}`}>{status?.text}</p>
     </section>
   );
 }
@@ -131,7 +131,7 @@ function WeeklyReport({ onSent }) {
         </label>
         <button type="button" onClick={sendNow} disabled={busy} className="btn-outline disabled:opacity-50">Recevoir le rapport maintenant</button>
       </div>
-      <p role="status" className={`mt-2 text-xs min-h-4 ${status?.ok ? 'text-emerald-400' : 'text-rose-400'}`}>{status?.text}</p>
+      <p role="status" className={`mt-2 text-xs min-h-4 ${status?.ok ? 'text-gain-400' : 'text-rose-400'}`}>{status?.text}</p>
     </section>
   );
 }
@@ -178,7 +178,7 @@ function AlertRow({ a, onOpen, onRearm, onRemove }) {
           </span>
         </button>
         {a.active ? (
-          <span className="text-xs text-emerald-400 whitespace-nowrap">active</span>
+          <span className="text-xs text-gain-400 whitespace-nowrap">active</span>
         ) : (
           <span className="text-xs text-slate-400 whitespace-nowrap">déclenchée{a.triggered_at ? ` le ${fmtDate(a.triggered_at)}` : ''}</span>
         )}
@@ -300,7 +300,7 @@ export default function Alerts() {
         <h2 className="text-sm font-semibold text-slate-300 mb-2">Alertes définies</h2>
         {alerts.length === 0 ? (
           !error && <p className="text-xs text-slate-500">
-            Aucune alerte. Ouvre une carte et clique sur « 🔔 Alerte prix » pour en créer une.
+            Aucune alerte. Ouvre une carte et clique sur « Alerte prix » pour en créer une.
           </p>
         ) : (
           <ul className="divide-y divide-slate-800">

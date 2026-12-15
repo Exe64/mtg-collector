@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { api } from '../api/client';
 import { useCardModal } from '../stores/cardModal';
-import { X, Minus, Plus, Copy, Check } from 'lucide-react';
+import { X, Minus, Plus, Copy, Check, Zap } from 'lucide-react';
 import { artCrop } from '../constants';
 
 const eur = (n) => `${Number(n).toFixed(2)} €`;
@@ -120,7 +120,7 @@ export default function Wishlist() {
       {movers.length > 0 && (
         <section className="mb-4 bg-slate-800/50 border border-white/[0.06] rounded-xl p-4">
           <h2 className="text-sm font-semibold text-slate-300 mb-2">
-            ⚡ Mouvements de prix (7 j) <span className="text-xs text-slate-500">— baisses en tête = signaux d'achat</span>
+            <Zap size={14} className="inline -mt-0.5" /> Mouvements de prix (7 j) <span className="text-xs text-slate-500">— baisses en tête = signaux d'achat</span>
           </h2>
           <ul className="divide-y divide-slate-800">
             {movers.map((m) => {
@@ -147,7 +147,7 @@ export default function Wishlist() {
         <div className="text-center text-slate-500 py-12">Chargement…</div>
       ) : data.items.length === 0 ? (
         <div className="text-center text-slate-500 py-12">
-          Liste vide. Ouvre une carte et clique sur « ★ Wishlist » pour l'ajouter.
+          Liste vide. Ouvre une carte et clique sur « Wishlist » pour l'ajouter.
         </div>
       ) : (
         <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">

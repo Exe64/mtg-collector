@@ -24,7 +24,8 @@ export default function Modal({ onClose, label, className = '', children }) {
     <dialog
       ref={ref}
       aria-label={label}
-      onCancel={(e) => { e.preventDefault(); onClose(); }}
+      // stopPropagation: React bubbles cancel through the tree, Escape in a nested Modal would close its parent too.
+      onCancel={(e) => { e.preventDefault(); e.stopPropagation(); onClose(); }}
       onClick={onBackdrop}
       className={`bg-slate-800 text-slate-100 border border-white/10 shadow-2xl shadow-black/60 backdrop:bg-black/60 ${className}`}
     >

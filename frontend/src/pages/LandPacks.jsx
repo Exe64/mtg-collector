@@ -5,6 +5,7 @@ import {
 } from 'lucide-react';
 import { api } from '../api/client';
 import Modal from '../components/ui/Modal';
+import { useConfirm } from '../components/ui/useConfirm';
 import { ColorPips } from '../components/commanders/parts';
 
 const field = 'w-full rounded-lg bg-slate-800 border border-edge px-3 py-2 text-sm';
@@ -257,6 +258,7 @@ export default function LandPacks() {
   const [params, setParams] = useSearchParams();
   const [packs, setPacks] = useState(null);
   const [error, setError] = useState(null);
+  const [confirm, confirmDialog] = useConfirm();
   const [editing, setEditing] = useState(params.has('new') ? { pack: null, colors: params.get('new') } : null);
 
   const load = () => api('/land-packs').then((r) => setPacks(r.packs)).catch((e) => setError(e.message));
@@ -266,7 +268,7 @@ export default function LandPacks() {
   const saved = () => { close(); load(); };
 
   async function del(p) {
-    if (!window.confirm(`Supprimer le pack « ${p.name} » ?`)) return;
+    if (!await confirm(`Supprimer le pack « ${p.name} » ?`, { action: 'Supprimer', danger: true })) return;
     try {
       await api(`/land-packs/${p.id}`, { method: 'DELETE' });
       load();
@@ -277,6 +279,7 @@ export default function LandPacks() {
 
   return (
     <div>
+      {confirmDialog}
       <Link to="/decks" className="flex items-center gap-1.5 text-sm text-slate-400 hover:text-slate-100 mb-4 w-fit">
         <ArrowLeft size={14} /> Decks
       </Link>

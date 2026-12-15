@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Search } from 'lucide-react';
+import { Activity, Search, TrendingDown, TrendingUp, Zap } from 'lucide-react';
 import { api } from '../api/client';
 import { useCardModal } from '../stores/cardModal';
 import Wordmark, { WUBRG_DOTS } from '../components/ui/Wordmark';
@@ -329,7 +329,7 @@ export default function Dashboard() {
       <section className="bg-slate-800/50 border border-white/[0.06] rounded-xl p-4">
         <div className="flex items-center justify-between mb-2">
           <h2 className="text-sm font-semibold text-slate-300">
-            ⚡ Mouvements de prix
+            <Zap size={14} className="inline -mt-0.5" /> Mouvements de prix
             <Link to="/movements" className="ml-2 text-xs font-normal text-indigo-400 hover:text-indigo-300">tout voir →</Link>
           </h2>
           <div className="seg">
@@ -373,10 +373,10 @@ export default function Dashboard() {
           );
           return (
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <MoveColumn title="📈 Top 10 hausses" items={movers?.gainers || []} empty="Aucune hausse sur la période." />
-              <MoveColumn title="📉 Top 10 baisses" items={movers?.losers || []} empty="Aucune baisse sur la période." />
+              <MoveColumn title={<><TrendingUp size={12} className="inline -mt-0.5" /> Top 10 hausses</>} items={movers?.gainers || []} empty="Aucune hausse sur la période." />
+              <MoveColumn title={<><TrendingDown size={12} className="inline -mt-0.5" /> Top 10 baisses</>} items={movers?.losers || []} empty="Aucune baisse sur la période." />
               <MoveColumn
-                title="🚀 Variations notables"
+                title={<><Activity size={12} className="inline -mt-0.5" /> Variations notables</>}
                 items={movers?.spikes || []}
                 empty="Aucun mouvement ≥ 20% (ou historique insuffisant — il s'enrichit chaque jour)."
               />

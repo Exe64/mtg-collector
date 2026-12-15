@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { GitCompare, RotateCcw, Save } from 'lucide-react';
 import { api } from '../../api/client';
 import Modal from '../ui/Modal';
+import { useConfirm } from '../ui/useConfirm';
 import { eur } from '../commanders/parts';
 import { CloseButton, field, modalClass } from './ui';
 
@@ -32,6 +33,7 @@ export default function Versions({ deckId, onClose, onRestored }) {
   const [label, setLabel] = useState('');
   const [diff, setDiff] = useState(null); // comparaison affichée
   const [error, setError] = useState(null);
+  const [confirm, confirmDialog] = useConfirm();
 
   const load = useCallback(
     () => api(`/decks/${deckId}/versions`).then((r) => setVersions(r.versions)).catch((e) => setError(e.message)),
@@ -59,8 +61,8 @@ export default function Versions({ deckId, onClose, onRestored }) {
   const compare = (v) => (diff?.version.id === v.id
     ? setDiff(null)
     : run(async () => setDiff(await api(`/decks/${deckId}/versions/${v.id}`))));
-  const restore = (v) => {
-    if (!window.confirm(`Restaurer « ${v.label} » ? L'état actuel du deck sera gardé comme version.`)) return null;
+  const restore = async (v) => {
+    if (!await confirm(`Restaurer « ${v.label} » ?`, { body: "L'état actuel du deck sera gardé comme version.", action: 'Restaurer' })) return null;
     return run(async () => {
       await api(`/decks/${deckId}/versions/${v.id}/restore`, { method: 'POST' });
       onRestored();
@@ -113,7 +115,7 @@ export default function Versions({ deckId, onClose, onRestored }) {
                     <p className="text-xs text-slate-400">Mêmes cartes qu'aujourd'hui au commandant et au principal.</p>
                   ) : (
                     <div className="grid gap-3 sm:grid-cols-2">
-                      <DiffList title="Ajoutées depuis" cards={diff.added} tone="text-emerald-400" />
+                      <DiffList title="Ajoutées depuis" cards={diff.added} tone="text-gain-400" />
                       <DiffList title="Retirées depuis" cards={diff.removed} tone="text-rose-400" />
                     </div>
                   )}
@@ -127,6 +129,7 @@ export default function Versions({ deckId, onClose, onRestored }) {
           ))}
         </ul>
       )}
+      {confirmDialog}
     </Modal>
   );
 }

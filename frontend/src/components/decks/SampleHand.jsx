@@ -37,7 +37,7 @@ export default function SampleHand({ cards, format, onClose }) {
   }
 
   return (
-    <Modal onClose={onClose} label="Main de départ" className="rounded-2xl w-[calc(100%-2rem)] max-w-4xl max-h-[90vh] overflow-auto p-4">
+    <Modal onClose={onClose} label="Main de départ" className="rounded-2xl w-[calc(100%-2rem)] max-w-[100rem] max-h-[94vh] overflow-auto p-4 sm:p-5">
       <div className="flex items-start justify-between gap-2 mb-3">
         <h2 className="font-display text-2xl font-semibold text-slate-50">Main de départ</h2>
         <CloseButton onClose={onClose} />
@@ -63,7 +63,7 @@ export default function SampleHand({ cards, format, onClose }) {
           <Shuffle size={14} /> Nouvelle main
         </button>
       </div>
-      <ul aria-label="Cartes en main" className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-7 gap-2">
+      <ul aria-label="Cartes en main" className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">
         {hand.map((c, i) => {
           const face = c.image_uri || c.image_uri_small ? (
             <img src={c.image_uri || c.image_uri_small} alt={c.name} className="w-full aspect-[5/7] rounded-lg bg-slate-700 object-cover" />

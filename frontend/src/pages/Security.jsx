@@ -52,7 +52,7 @@ function PasswordForm({ mfaEnabled, onChanged }) {
           className="inline-flex items-center gap-1.5 rounded-md bg-indigo-600 hover:bg-indigo-500 text-slate-900 disabled:opacity-50 px-4 py-2 text-sm font-medium">
           <KeyRound size={16} /> Changer le mot de passe
         </button>
-        <p role="status" className={`text-xs min-h-4 ${status?.ok ? 'text-emerald-400' : 'text-rose-400'}`}>{status?.text}</p>
+        <p role="status" className={`text-xs min-h-4 ${status?.ok ? 'text-gain-400' : 'text-rose-400'}`}>{status?.text}</p>
       </form>
     </section>
   );
@@ -137,8 +137,8 @@ export default function Security() {
       {!status ? (
         <div className="text-slate-500">Chargement…</div>
       ) : status.enabled ? (
-        <div className="rounded-lg border border-emerald-700/50 bg-emerald-950/20 p-4">
-          <div className="flex items-center gap-2 text-emerald-300 mb-1">
+        <div className="rounded-lg border border-gain-500/40 bg-gain-500/5 p-4">
+          <div className="flex items-center gap-2 text-gain-300 mb-1">
             <ShieldCheck size={18} /> <span className="font-semibold">MFA activé</span>
           </div>
           <p className="text-xs text-slate-400 mb-3">

@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { X, Layers } from 'lucide-react';
+import { X, Layers, RotateCw, Star, Bell } from 'lucide-react';
 import { api } from '../../api/client';
 import { useCardModal } from '../../stores/cardModal';
 import LineChart from '../charts/LineChart';
@@ -118,7 +118,7 @@ export default function CardModal() {
     <Modal
       onClose={close}
       label={card?.name || 'Détail de la carte'}
-      className="isolate rounded-2xl w-[calc(100%-2rem)] max-w-3xl max-h-[90vh] overflow-auto p-4 sm:p-5"
+      className="isolate rounded-2xl w-[calc(100%-2rem)] max-w-5xl max-h-[94vh] overflow-auto p-4 sm:p-6"
     >
         {/* Illustration floutée en tête de modale */}
         {card?.image && (
@@ -134,18 +134,18 @@ export default function CardModal() {
         {loading || !card ? (
           <div className="text-center text-slate-500 py-12">Chargement…</div>
         ) : (
-          <div className="flex flex-col md:flex-row gap-4">
+          <div className="flex flex-col md:flex-row gap-6">
             {(() => {
               const back = faces?.[1]?.image_uris?.normal || faces?.[1]?.image_uris?.large;
               const src = showBack && back ? back : card.image;
               if (!src) return null;
               return (
-                <div className="md:w-64 shrink-0 self-start">
+                <div className="md:w-80 lg:w-96 shrink-0 self-start">
                   <img loading="lazy" src={src} alt={card.name} className="w-full rounded-[4.75%/3.5%] shadow-xl shadow-black/50" />
                   {back && (
                     <button type="button" onClick={() => setShowBack((v) => !v)}
-                      className="mt-1 w-full rounded bg-slate-700 hover:bg-slate-600 text-xs py-1">
-                      ↻ Retourner la carte
+                      className="mt-1 w-full flex items-center justify-center gap-1.5 rounded bg-slate-700 hover:bg-slate-600 text-xs py-1">
+                      <RotateCw size={12} /> Retourner la carte
                     </button>
                   )}
                 </div>
@@ -223,9 +223,9 @@ export default function CardModal() {
 
               <div className="mt-3 flex flex-wrap items-center gap-2">
                 <button type="button" onClick={addToWishlist}
-                  className="text-sm rounded bg-slate-700 hover:bg-slate-600 px-3 py-1">★ Wishlist</button>
+                  className="text-sm flex items-center gap-1.5 rounded bg-slate-700 hover:bg-slate-600 px-3 py-1"><Star size={14} /> Wishlist</button>
                 <button type="button" onClick={() => setShowAlert((v) => !v)}
-                  className="text-sm rounded bg-slate-700 hover:bg-slate-600 px-3 py-1">🔔 Alerte prix</button>
+                  className="text-sm flex items-center gap-1.5 rounded bg-slate-700 hover:bg-slate-600 px-3 py-1"><Bell size={14} /> Alerte prix</button>
                 {wishMsg && <span className="text-xs text-slate-400">{wishMsg}</span>}
                 {alertMsg && <span className="text-xs text-slate-400">{alertMsg}</span>}
               </div>

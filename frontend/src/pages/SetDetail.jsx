@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
+import { TriangleAlert } from 'lucide-react';
 import { useParams, Link } from 'react-router-dom';
 import { api } from '../api/client';
 import { useCardModal } from '../stores/cardModal';
@@ -309,7 +310,7 @@ export default function SetDetail() {
 
       {orphanOwned.count > 0 && (
         <div className="mb-3 text-xs rounded-md border border-gold-700/50 bg-gold-950/30 text-gold-200 px-3 py-2">
-          ⚠️ {orphanOwned.count} carte(s) possédée(s) ({orphanOwned.qty} exemplaire(s)) ne figurent pas dans la liste de
+          <TriangleAlert size={12} className="inline -mt-0.5" /> {orphanOwned.count} carte(s) possédée(s) ({orphanOwned.qty} exemplaire(s)) ne figurent pas dans la liste de
           cette extension — impression non listée ou base de cartes incomplète. Elles sont bien dans ta collection et
           comptées dans la valeur, mais pas affichées ci-dessous. Un <code>sync:bulk</code> complet peut les réaligner.
         </div>

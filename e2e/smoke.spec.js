@@ -235,8 +235,8 @@ test('versions et duplication : essayer une variante, comparer, revenir en arri�
   await expect(diff).toContainText('Écart de coût depuis cette version : +0.10 €');
 
   // Restauration : le deck revient à 7 Mountain, et l'état remplacé reste disponible comme version.
-  page.once('dialog', (d) => d.accept());
   await dialog.getByRole('button', { name: 'Restaurer' }).click();
+  await page.getByRole('dialog', { name: 'Restaurer « Avant essai » ?' }).getByRole('button', { name: 'Restaurer' }).click();
   await expect(dialog).toHaveCount(0);
   await expect(mountains).toHaveValue('7');
   await page.getByRole('button', { name: 'Versions' }).click();
@@ -258,8 +258,8 @@ test('versions et duplication : essayer une variante, comparer, revenir en arri�
   await expect(stats.getByRole('heading', { name: 'Game Changers (0)' })).toBeVisible();
   await expect(stats.getByText('8 terrains pour un repère de 36 dans ce format.')).toBeVisible();
   await page.getByRole('button', { name: 'Modifier', exact: true }).click();
-  page.once('dialog', (d) => d.accept());
   await edit.getByRole('button', { name: 'Supprimer' }).click();
+  await page.getByRole('dialog', { name: 'Supprimer le deck « Deck E2E (copie) » ?' }).getByRole('button', { name: 'Supprimer' }).click();
   await expect(page).toHaveURL(/\/decks$/);
   await expect(page.getByText('Deck E2E').first()).toBeVisible();
   await expect(page.getByText('Deck E2E (copie)')).toHaveCount(0);
@@ -554,13 +554,17 @@ test('sécurité : changement de mot de passe, la session en cours continue', as
 test('administration : état des jobs et des sauvegardes lisible sans aucun passage enregistré', async () => {
   await page.goto('/accounts');
   await expect(page.getByRole('heading', { name: 'Administration' })).toBeVisible();
-  const row = (label) => page.getByText(label, { exact: true }).locator('..');
+  // Job lines only: the action buttons carry the same labels.
+  const row = (label) => page.getByText(label, { exact: true }).and(page.locator(':not(button)')).locator('..');
   // Base de test vierge de tout passage : chaque job, et le test de restauration, disent « jamais lancé ».
   for (const label of ['Sync bulk-data', 'Sync noms FR', 'MAJ des prix', 'Cache commandants', 'Rapport hebdomadaire', 'Dernier test de restauration']) {
     await expect(row(label)).toContainText('jamais lancé');
   }
   await expect(row('Dernier sync bulk')).toContainText('—');
   await expect(row('Dernière sauvegarde')).toContainText(/dossier non monté|fichier\(s\)/);
+  // État de la base et de Redis lisible sans la couleur de la pastille (#67).
+  await expect(row('Base de données')).toContainText('en ligne');
+  await expect(row('Redis')).toContainText('en ligne');
 });
 
 test('hors ligne : démarrage sans réseau sur la copie de l\'appareil', async ({ browser }) => {
