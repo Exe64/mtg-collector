@@ -3,7 +3,7 @@ plan:
   id: '47'
   name: 47-alias-backend-reseau-partage.md
   link: https://github.com/Exe64/mtg-collector/blob/main/doc/roadmap/done/47-alias-backend-reseau-partage.md
-status: active
+status: done
 date: 2026-12-01
 description: >
   Incident prod : 502 sur toutes les routes /api. nginx résolvait l'alias
@@ -46,9 +46,9 @@ Rendre la résolution de l'upstream nginx déterministe quand le frontend partag
 - [x] `docker-compose.yml` : alias `mtg-backend` sur le réseau `default` du backend.
 - [x] `frontend/nginx.conf` : `proxy_pass http://mtg-backend:3001`.
 - [x] Release patch v1.3.3.
-- [ ] Déploiement prod v1.3.3 (Administration → Mettre à jour).
+- [x] Déploiement prod v1.3.3 (Administration → Mettre à jour).
 - [x] 🧪 Tests
-- [ ] ✅ Validation
+- [x] ✅ Validation
 
 ## Tests
 
@@ -62,3 +62,6 @@ Rendre la résolution de l'upstream nginx déterministe quand le frontend partag
 ## Validation
 
 Voir le résultat du test 4, ajouté après le déploiement.
+
+### Session 2026-12-15
+- ✅ Fait : déploiement prod v1.3.3 confirmé par l'utilisateur, plan clôturé
