@@ -171,6 +171,7 @@ Dans le code, les couleurs sont branchées sur des noms de classes Tailwind hér
 - **Bleu valeur** (`emerald-400`) : montants en euros, courbes de valeur.
 - **Bleu jauge** (`emerald-500`) : barres de complétion, pastille de quantité possédée, bordure d'une tuile possédée (à 70 %).
 - **Vert hausse** (`gain-400`), **Rose baisse** (`rose-400`), **Rose alerte** (`rose-500`), **Rose danger** (`rose-700`) : comme avant.
+- **Vert réussite** (`gain-400`) : messages de réussite et états « en ligne », « terminé », « complet ». Jamais le bleu, réservé aux euros. Un état n'est jamais porté par la seule couleur : pastille accompagnée d'un texte.
 
 ### Neutral
 - **Zinc fond** (`slate-900`, `#18181b`) : fond de page, base du verre dépoli.
