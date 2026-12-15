@@ -13,14 +13,6 @@ Backlog consolidé : plans nommés d'après leur issue GitHub (voir `doc/roadmap
 
 ## À faire
 
-### [Issue: #66] Decks : versions, coût des manquantes, statistiques de mana et mulligan [PRIORITÉ: MOYENNE] [Complexité: M] 🟢
-
-Plan : [`66-decks-versions-manquantes-stats.md`](66-decks-versions-manquantes-stats.md)
-
-Dupliquer un deck, versions (enregistrer, comparer, restaurer), coût des manquantes dans Vérif deck, statistiques de mana et Game Changers, mulligan.
-
----
-
 ### [Issue: #67] Interface alignée sur DESIGN.md [PRIORITÉ: BASSE] [Complexité: S] 🟢
 
 Plan : [`67-interface-alignee-design.md`](67-interface-alignee-design.md)
@@ -32,6 +24,8 @@ Confirmations dans la fenêtre de l'application, icônes Lucide à la place des 
 
 ## Fait
 
+- **[Issue: #66] `#66` — Decks : versions, coût des manquantes, statistiques de mana et mulligan** (2026-12-15) 🔵 — Dupliquer un deck, versions (enregistrer, comparer, restaurer, 20 gardées), coût des manquantes et wishlist sans enregistrer dans Vérif deck, statistiques de mana et Game Changers, mulligan.
+  [`66-decks-versions-manquantes-stats.md`](done/66-decks-versions-manquantes-stats.md)
 - **[Issue: #68] `#68` — Recherche avancée : toutes les cartes, possédées ou manquantes** (2026-12-15) 🔵 — Page « Recherche » : type, type de créature (catalogue Scryfall), mots-clés, texte, couleurs ou identité, coût, rareté, édition, format et syntaxe Scryfall libre, sur toutes les cartes Scryfall ; nombre d'exemplaires possédés toutes éditions confondues ; filtre Toutes / Possédées / Manquantes (5 pages Scryfall au plus par appel) ; wishlist en un clic, ajout pré-rempli, lien vers ses exemplaires.
   [`68-recherche-avancee.md`](done/68-recherche-avancee.md)
 - **[Issue: #65] `#65` — Valeur : mouvements pondérés, alertes réarmables, courbe et rapport hebdomadaire** (2026-12-10) 🔵 — Mouvements : nombre d'exemplaires et impact total par carte, tri par impact ou par prix unitaire, effet marché sur la période ; alertes : réarmement, seuil modifiable sur place, écart restant, pastille éteinte dès la lecture ; courbe de valeur sur tout l'historique, avec variation, minimum et maximum de la période ; rapport hebdomadaire le lundi dans les notifications et sur Discord, coupé d'un interrupteur ou demandé sur-le-champ.
