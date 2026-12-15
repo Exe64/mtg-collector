@@ -13,17 +13,12 @@ Backlog consolidé : plans nommés d'après leur issue GitHub (voir `doc/roadmap
 
 ## À faire
 
-### [Issue: #67] Interface alignée sur DESIGN.md [PRIORITÉ: BASSE] [Complexité: S] 🟢
 
-Plan : [`67-interface-alignee-design.md`](67-interface-alignee-design.md)
-
-Confirmations dans la fenêtre de l'application, icônes Lucide à la place des emojis, couleur des réussites, pastilles d'état lisibles sans la couleur. **Dépend de** : #63, #64, #65, #66.
-
-
----
 
 ## Fait
 
+- **[Issue: #67] `#67` — Interface alignée sur DESIGN.md** (2026-12-15) 🔵 — Confirmations dans la fenêtre de l'application, icônes Lucide à la place des emojis, réussites en vert, état de la base et de Redis en texte, main de départ et fiche carte agrandies.
+  [`67-interface-alignee-design.md`](done/67-interface-alignee-design.md)
 - **[Issue: #66] `#66` — Decks : versions, coût des manquantes, statistiques de mana et mulligan** (2026-12-15) 🔵 — Dupliquer un deck, versions (enregistrer, comparer, restaurer, 20 gardées), coût des manquantes et wishlist sans enregistrer dans Vérif deck, statistiques de mana et Game Changers, mulligan.
   [`66-decks-versions-manquantes-stats.md`](done/66-decks-versions-manquantes-stats.md)
 - **[Issue: #68] `#68` — Recherche avancée : toutes les cartes, possédées ou manquantes** (2026-12-15) 🔵 — Page « Recherche » : type, type de créature (catalogue Scryfall), mots-clés, texte, couleurs ou identité, coût, rareté, édition, format et syntaxe Scryfall libre, sur toutes les cartes Scryfall ; nombre d'exemplaires possédés toutes éditions confondues ; filtre Toutes / Possédées / Manquantes (5 pages Scryfall au plus par appel) ; wishlist en un clic, ajout pré-rempli, lien vers ses exemplaires.

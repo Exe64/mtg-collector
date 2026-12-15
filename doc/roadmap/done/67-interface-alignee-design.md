@@ -2,8 +2,8 @@
 plan:
   id: '67'
   name: 67-interface-alignee-design.md
-  link: https://github.com/Exe64/mtg-collector/blob/main/doc/roadmap/67-interface-alignee-design.md
-status: active
+  link: https://github.com/Exe64/mtg-collector/blob/main/doc/roadmap/done/67-interface-alignee-design.md
+status: done
 date: 2026-12-10
 description: >
   Appliquer les règles de DESIGN.md là où le code s'en écarte : confirmations,
@@ -58,8 +58,8 @@ DESIGN.md fixe des règles que le code enfreint à plusieurs endroits : emojis d
 - [x] Étape 2 — Emojis remplacés par des icônes Lucide (XS · standard → Sonnet)
 - [x] Étape 3 — Messages de réussite dans la couleur prévue par DESIGN.md ; état de la base et de Redis lisible sans dépendre de la couleur (XS · standard → Sonnet)
 - [x] Étape 4 — Main de départ et fiche carte agrandies : cartes lisibles sur grand écran (XS · standard → Sonnet)
-- [ ] 🧪 Tests — Rédiger et exécuter la procédure de test
-- [ ] ✅ Validation — Vérifier les résultats des tests et clôturer
+- [x] 🧪 Tests — Rédiger et exécuter la procédure de test
+- [x] ✅ Validation — Vérifier les résultats des tests et clôturer
 
 ## Décisions techniques
 
@@ -113,6 +113,7 @@ Non couvert : rendu visuel des nouvelles tailles sur l'écran de l'utilisateur, 
 | 2026-12-15 | T6 (tour 2) | « en ligne » | Base de données et Redis : « en ligne », parcours « administration » vert | ✅ PASS |
 | 2026-12-15 | T7 (tour 2) | 17 parcours verts | 17 réussis (58.9 s), aucune reprise | ✅ PASS |
 | 2026-12-15 | Revue (tour 2) | Échap ne ferme que la fenêtre du dessus | `stopPropagation` dans `Modal` : la fenêtre parente reste ouverte, sans effet sur une fenêtre seule | ✅ PASS |
+| 2026-12-15 | T9 CI GitHub, commit deec191 (run 49510248656) | 6 jobs verts | backend, integration, frontend, e2e, stack, updater : success | ✅ PASS |
 
 ## Journal de session
 
@@ -122,4 +123,4 @@ Non couvert : rendu visuel des nouvelles tailles sur l'écran de l'utilisateur, 
 
 ### Session 2026-12-15
 - ✅ Fait : étapes 1 à 4 (confirmations, icônes, couleur des réussites et pastilles, fenêtres agrandies), tests T1–T8 verts au tour 2
-- 📋 Prochain : T9 (CI), puis clôture
+- ✅ Fait : T9 CI verte (run 49510248656), plan clôturé
