@@ -333,6 +333,56 @@ test('Vérif deck : coût des manquantes, liste à copier, wishlist sans enregis
   await sql(`DELETE FROM cards WHERE name = 'Counterspell'`);
 });
 
+test('recherche avancée : possédées et manquantes, wishlist, liens vers la collection et l\'ajout', async () => {
+  // Scryfall simulé côté navigateur : Lightning Bolt possédé (×1), Mountain manquante.
+  const MOUNTAIN = { ...BOLT, scryfall_id: CARDS.mountain, name: 'Mountain', collector_number: '3', color_identity: ['R'] };
+  const asked = [];
+  await page.route('**/api/cards/creature-types', (route) => route.fulfill({ json: { types: ['Elf', 'Goblin'] } }));
+  await page.route('**/api/cards/advanced*', (route) => {
+    const u = new URL(route.request().url());
+    asked.push([u.searchParams.get('q'), u.searchParams.get('owned')]);
+    const all = [{ ...BOLT, type_line: 'Instant', owned: 1 }, { ...MOUNTAIN, type_line: 'Basic Land — Mountain', owned: 0 }];
+    const owned = u.searchParams.get('owned');
+    const cards = all.filter((c) => owned === 'all' || (owned === 'owned') === (c.owned > 0));
+    return route.fulfill({ json: { cards, total: 400, nextPage: 2, scanned: 1 } });
+  });
+
+  await page.goto('/search');
+  await page.getByLabel('Type de carte').selectOption('creature');
+  await page.getByLabel('Type de créature').fill('Elf');
+  await page.getByRole('group', { name: 'Couleurs' }).getByRole('button', { name: 'Rouge' }).click();
+  await page.getByLabel('Syntaxe Scryfall').fill('-t:legendary');
+  await page.getByRole('button', { name: 'Rechercher', exact: true }).click();
+  await expect(page.getByText('t:creature t:Elf c>=r -t:legendary', { exact: true })).toBeVisible();
+  expect(asked.at(-1)).toEqual(['t:creature t:Elf c>=r -t:legendary', 'all']);
+  await expect(page.getByTestId('search-card')).toHaveCount(2);
+  await expect(page.getByLabel('1 exemplaire possédé')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Mes exemplaires' })).toHaveAttribute('href', '/collection?q=Lightning%20Bolt');
+  await expect(page.getByText(/cartes parcourues/)).toHaveCount(0); // pas d'indication sur « Toutes »
+
+  await page.getByRole('button', { name: 'Manquantes' }).click();
+  await expect(page.getByTestId('search-card')).toHaveCount(1);
+  expect(asked.at(-1)[1]).toBe('missing');
+  await expect(page.getByText('175 cartes parcourues sur 400 : affine ta recherche pour aller plus vite.')).toBeVisible();
+
+  const wished = page.waitForResponse((r) => r.url().endsWith('/api/wishlist') && r.request().method() === 'POST');
+  await page.getByTestId('search-card').getByRole('button', { name: 'Wishlist' }).click();
+  expect((await wished).status()).toBe(201);
+  await expect(page.getByRole('button', { name: 'Dans la wishlist' })).toBeDisabled();
+  expect(await sql(
+    `SELECT w.quantity FROM wishlist w JOIN cards c ON c.id = w.card_id WHERE c.name = 'Mountain'`,
+  )).toEqual([{ quantity: 1 }]);
+
+  await page.getByTestId('search-card').getByRole('link', { name: 'Ajouter' }).click();
+  await expect(page).toHaveURL(/\/add\?q=Mountain$/);
+  await expect(page.getByLabel('Rechercher une carte')).toHaveValue('Mountain');
+
+  // Les parcours suivants comptent 2 lignes de wishlist.
+  await sql(`DELETE FROM wishlist WHERE card_id IN (SELECT id FROM cards WHERE name = 'Mountain')`);
+  await page.unroute('**/api/cards/advanced*');
+  await page.unroute('**/api/cards/creature-types');
+});
+
 test('alertes : webhook Discord enregistré, puis retiré', async () => {
   await page.goto('/alerts');
   // La page porte deux blocs à message d'état (rapport hebdomadaire, Discord) : on reste dans le second.

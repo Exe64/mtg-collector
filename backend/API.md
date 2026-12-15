@@ -34,6 +34,8 @@ MFA : TOTP (RFC 6238, ±30 s), opt-in par utilisateur ; un code de secours conso
 | Méthode | Route | Params | Réponse |
 |---|---|---|---|
 | GET | `/api/cards/search` | `q`, `set?`, `page?`, `unique=cards\|prints` | `{ cards[], total, page, hasMore }` |
+| GET | `/api/cards/advanced` | `q` (syntaxe Scryfall), `owned=all\|owned\|missing`, `page?` | `{ cards[], total, nextPage, scanned }` : une ligne par carte, `owned` = exemplaires possédés de même `oracle_id` ; Possédées / Manquantes enchaînent au plus 5 pages Scryfall (arrêt dès 50 cartes), reprendre à `nextPage` ; 400 si la syntaxe est refusée |
+| GET | `/api/cards/creature-types` | — | `{ types[] }` (catalogue Scryfall, cache 24 h) |
 | GET | `/api/cards/prints` | `name` | `{ cards[] }` (toutes les éditions) |
 | GET | `/api/cards/:scryfallId` | — | `{ card }` (DB-first + lazy upsert) |
 | GET | `/api/cards/:scryfallId/rulings` | — | `{ rulings[] }` (source Wizards/Gatherer) |
