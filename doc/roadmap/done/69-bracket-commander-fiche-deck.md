@@ -2,8 +2,8 @@
 plan:
   id: '69'
   name: 69-bracket-commander-fiche-deck.md
-  link: https://github.com/Exe64/mtg-collector/blob/main/doc/roadmap/69-bracket-commander-fiche-deck.md
-status: active
+  link: https://github.com/Exe64/mtg-collector/blob/main/doc/roadmap/done/69-bracket-commander-fiche-deck.md
+status: done
 date: 2026-12-21
 description: >
   Estimer le bracket Commander (Commander Brackets de Wizards) d'un deck sur sa
@@ -56,7 +56,7 @@ La fiche d'un deck Commander liste ses Game Changers mais ne dit pas dans quel b
 - [x] Étape 3 — Frontend, panneau « Bracket » sur la fiche deck selon DESIGN.md : chargement, partiel, erreur, checklist dépliable ; ligne Game Changers retirée des statistiques (M · standard → Sonnet)
 - [x] Étape 4 — Documentation : PRODUCT.md et API.md (XS · standard → Sonnet)
 - [x] 🧪 Tests — Rédiger et exécuter la procédure de test
-- [ ] ✅ Validation — Vérifier les résultats des tests et clôturer
+- [x] ✅ Validation — Vérifier les résultats des tests et clôturer
 
 ## Décisions techniques
 
@@ -160,6 +160,7 @@ Non couvert : la justesse des seuils face à l'esprit des règles, qui suit l'an
 | 2026-12-21 | T6 (vérificateur indépendant, tour 2) | tous les parcours verts | 17 réussis (1,1 min) | ✅ PASS |
 | 2026-12-21 | T7 (vérificateur indépendant, tour 2) | contrat Spellbook | HTTP 200, mêmes indicateurs, combo 742-1295 `definitelyTwoCard` | ✅ PASS |
 | 2026-12-21 | Contrôle des 4 correctifs (relecteur, tour 2) | 4 corrigés, aucun nouveau défaut | 4 corrigés ; boucle Time Sieve + Thopter Assembly → bracket 4 (rejoué sur l'API réelle) ; ancienne ligne de cache sans `extraTurnLoops` lue sans erreur ; aucun nouveau défaut | ✅ PASS |
+| 2026-12-21 | T8 Intégration continue (run 50815862250 sur 9744403) | jobs verts | backend, integration, frontend, e2e, stack, updater en succès | ✅ PASS |
 | 2026-12-21 | Capture desktop et mobile (deck Griselbrand, 10 Game Changers) | rendu conforme à la demande | « Bracket 5 · Unlimited (estimé) », raison « 10 Game Changers : 6 au plus en bracket 4 », combo Demonic Consultation + Thassa's Oracle, checklist complète ; sur mobile le tableau défile horizontalement | ✅ PASS |
 
 ## Journal de session
@@ -168,5 +169,5 @@ Non couvert : la justesse des seuils face à l'esprit des règles, qui suit l'an
 - ✅ Fait : cadrage (source Spellbook, affichage bracket + raisons + checklist, tutors hors scope, calcul à l'ouverture), issue #69, plan
 - 📋 Prochain : étape 1
 - ✅ Fait (implémentation) : étapes 1 à 4 ; revue adverse (4 défauts confirmés et corrigés) ; T1–T7 verts par un vérificateur indépendant (T2 et T5 rejoués après correction de la procédure et de l'environnement) ; capture desktop et mobile
-- 📋 Prochain : commits et push sur main, CI verte, puis ✅ Validation et clôture
+- ✅ Validation : T1–T7 verts (vérificateur indépendant), CI verte sur 9744403 ; commits 2bedb97 (code) et 9744403 (docs) poussés sur main ; plan clôturé
 - 📌 Suite demandée (2026-12-21) : après #69, nouveau plan « analyse et optimisation de deck » inspiré de Proliferate — rôles des cartes, courbe réelle (coût imprimé vs coût effectif), scores sur 100 par axe, optimiseur d'échanges (style, bracket, budget) avec enregistrement en nouvelle version

@@ -13,17 +13,12 @@ Backlog consolidé : plans nommés d'après leur issue GitHub (voir `doc/roadmap
 
 ## À faire
 
-### [Issue: #69] Bracket Commander estimé sur la fiche deck [PRIORITÉ: MOYENNE] [Complexité: M] 🟢
-
-Plan : [`69-bracket-commander-fiche-deck.md`](69-bracket-commander-fiche-deck.md)
-
-Panneau « Bracket » sur la fiche d'un deck Commander : bracket estimé selon les Commander Brackets de Wizards (14 décembre 2026), raisons, cartes en cause et checklist par bracket ; combos, tours supplémentaires et destruction de terrains via Commander Spellbook.
-
----
 
 
 ## Fait
 
+- **[Issue: #69] `#69` — Bracket Commander estimé sur la fiche deck** (2026-12-21) 🔵 — Panneau « Bracket » sur les decks Commander : bracket estimé selon les Commander Brackets de Wizards (14 décembre 2026), raisons, cartes en cause et checklist par bracket ; Game Changers d'après Scryfall, fast mana d'après la liste de Wizards, combos à deux cartes, tours supplémentaires (boucles comprises) et destruction de terrains d'après Commander Spellbook ; estimation partielle signalée si Spellbook ne répond pas.
+  [`69-bracket-commander-fiche-deck.md`](done/69-bracket-commander-fiche-deck.md)
 - **[Issue: #67] `#67` — Interface alignée sur DESIGN.md** (2026-12-15) 🔵 — Confirmations dans la fenêtre de l'application, icônes Lucide à la place des emojis, réussites en vert, état de la base et de Redis en texte, main de départ et fiche carte agrandies.
   [`67-interface-alignee-design.md`](done/67-interface-alignee-design.md)
 - **[Issue: #66] `#66` — Decks : versions, coût des manquantes, statistiques de mana et mulligan** (2026-12-15) 🔵 — Dupliquer un deck, versions (enregistrer, comparer, restaurer, 20 gardées), coût des manquantes et wishlist sans enregistrer dans Vérif deck, statistiques de mana et Game Changers, mulligan.
