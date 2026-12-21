@@ -21,7 +21,7 @@ test('deckStats : courbe hors terrains et peut-être, couleurs, types', () => {
   assert.deepEqual(s.types, [['Créatures', 2], ['Terrains', 30], ['Éphémères', 4]]);
 });
 
-test('deckStats : coût moyen, terrains face au repère, symboles face aux sources, Game Changers', () => {
+test('deckStats : coût moyen, terrains face au repère, symboles face aux sources', () => {
   const land = (name, identity, o = {}) => card(name, { cmc: 0, colors: [], mana_cost: '', color_identity: identity, type_line: 'Land', ...o });
   const deck = [
     card('Krenko', { zone: 'commander', cmc: 4, mana_cost: '{2}{R}{R}', type_line: 'Legendary Creature — Goblin' }),
@@ -44,12 +44,12 @@ test('deckStats : coût moyen, terrains face au repère, symboles face aux sourc
     { color: 'U', symbols: 1, symbolPct: 10, sources: 2, sourcePct: 18 },
     { color: 'R', symbols: 7, symbolPct: 70, sources: 8, sourcePct: 73 },
   ]);
-  assert.deepEqual(s.gameChangers, ['Boros Charm', 'Sol Ring']);
+  assert.equal('gameChangers' in s, false); // dans le bracket désormais
 
   const other = deckStats(deck, 'modern');
-  assert.deepEqual([other.landTarget, other.gameChangers], [24, null]);
+  assert.equal(other.landTarget, 24);
   const empty = deckStats([], 'commander');
-  assert.deepEqual([empty.avgCmc, empty.lands, empty.mana, empty.gameChangers], [null, 0, [], []]);
+  assert.deepEqual([empty.avgCmc, empty.lands, empty.mana], [null, 0, []]);
 });
 
 test('mulliganBottom : une carte de moins par mulligan, le premier gratuit à plusieurs', () => {

@@ -5,10 +5,10 @@ import { h2, panel } from './ui';
 
 const COLOR_LABEL = { W: 'Blanc', U: 'Bleu', B: 'Noir', R: 'Rouge', G: 'Vert', C: 'Incolore' };
 
-/** Courbe de mana, couleurs, types, base de mana et Game Changers du deck. */
+/** Courbe de mana, couleurs, types et base de mana du deck (les Game Changers sont dans le bracket). */
 export default function Stats({ cards, format }) {
   const {
-    curve, colors, types, avgCmc, lands, landTarget, mana, gameChangers,
+    curve, colors, types, avgCmc, lands, landTarget, mana,
   } = useMemo(() => deckStats(cards, format), [cards, format]);
   const max = Math.max(1, ...curve);
   return (
@@ -44,7 +44,7 @@ export default function Stats({ cards, format }) {
           ))}
         </ul>
       </div>
-      <div className="md:col-span-2 lg:col-span-3 grid gap-x-8 gap-y-4 md:grid-cols-2 border-t border-white/[0.06] pt-4">
+      <div className="md:col-span-2 lg:col-span-3 border-t border-white/[0.06] pt-4">
         <div>
           <h2 className={h2}>Base de mana</h2>
           <p className="text-sm">
@@ -71,13 +71,6 @@ export default function Stats({ cards, format }) {
             </>
           )}
         </div>
-        {gameChangers && (
-          <div>
-            <h2 className={h2}>Game Changers ({gameChangers.length})</h2>
-            <p className="text-sm text-slate-300">{gameChangers.length ? gameChangers.join(', ') : 'Aucun.'}</p>
-            <p className="mt-1 text-xs text-slate-500">Brackets Commander : aucun en brackets 1 et 2, trois au plus en bracket 3.</p>
-          </div>
-        )}
       </div>
     </section>
   );

@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import PQueue from 'p-queue';
 
 import { query } from '../config/db.js';
@@ -10,11 +11,15 @@ const TTL_MS = 7 * 24 * 3600 * 1000;
 
 // API non officielles : une requête à la fois, ~1 par seconde, tous appels confondus.
 const queue = new PQueue({ interval: 1100, intervalCap: 1, concurrency: 1 });
+// Bracket des decks : file à part, pour ne pas attendre derrière le job de nuit (classement EDHREC).
+const bracketQueue = new PQueue({ interval: 1100, intervalCap: 1, concurrency: 1 });
 
-async function getJson(url) {
+async function getJson(url, { body, timeout = 20000 } = {}) {
   const res = await fetch(url, {
-    headers: { 'User-Agent': UA, Accept: 'application/json' },
-    signal: AbortSignal.timeout(20000),
+    method: body ? 'POST' : 'GET',
+    headers: { 'User-Agent': UA, Accept: 'application/json', ...(body && { 'Content-Type': 'application/json' }) },
+    body: body && JSON.stringify(body),
+    signal: AbortSignal.timeout(timeout),
   });
   if (res.status === 404 || res.status === 403) return null;
   if (!res.ok) throw Object.assign(new Error(`${new URL(url).host} a répondu ${res.status}`), { status: 502 });
@@ -38,6 +43,12 @@ async function readRow(key) {
 
 const isFresh = (row) => row && Date.now() - new Date(row.fetched_at).getTime() < TTL_MS;
 
+const writeRow = (key, data) => query(
+  `INSERT INTO external_cache (key, data, fetched_at) VALUES ($1, $2::jsonb, now())
+   ON CONFLICT (key) DO UPDATE SET data = EXCLUDED.data, fetched_at = now()`,
+  [key, data === null ? null : JSON.stringify(data)],
+);
+
 /**
  * Lecture à travers le cache : frais → base ; absent ou périmé → appel externe
  * (file limitée), puis écriture. Si l'appel échoue, on sert la copie périmée.
@@ -48,11 +59,7 @@ async function throughCache(key, fetcher, { cacheOnly = false } = {}) {
   if (cacheOnly) return undefined;
   try {
     const data = await queue.add(fetcher);
-    await query(
-      `INSERT INTO external_cache (key, data, fetched_at) VALUES ($1, $2::jsonb, now())
-       ON CONFLICT (key) DO UPDATE SET data = EXCLUDED.data, fetched_at = now()`,
-      [key, data === null ? null : JSON.stringify(data)],
-    );
+    await writeRow(key, data);
     return data;
   } catch (e) {
     if (row) return row.data;
@@ -198,6 +205,36 @@ export function combos(name, opts) {
       bracket: v.bracketTag ?? null,
     }));
   }, opts);
+}
+
+/**
+ * Indicateurs des Commander Brackets pour une decklist, selon Commander Spellbook :
+ * cartes de tour supplémentaire et de destruction massive de terrains, combos présents.
+ * `cards` : { commanders: [{ card, quantity }], main: [...] }, noms anglais.
+ * Une ligne de cache par deck, valable tant que la liste ne change pas (empreinte) et 7 j au plus.
+ * Pas de copie périmée en secours : elle décrirait une autre liste. L'appelant gère l'échec.
+ */
+// ponytail: la ligne d'un deck supprimé reste dans external_cache (quelques Ko), à purger si la table grossit.
+export async function deckBracketFlags(deckId, cards) {
+  const key = `spellbook:bracket:deck:${deckId}`;
+  const hash = createHash('sha1').update(JSON.stringify(cards)).digest('hex');
+  const row = await readRow(key);
+  if (isFresh(row) && row.data?.hash === hash) return row.data.flags;
+  // Délai court : la fiche deck attend cette réponse pour afficher son bracket.
+  const d = await bracketQueue.add(() => getJson('https://backend.commanderspellbook.com/estimate-bracket', { body: cards, timeout: 8000 }));
+  if (!d) throw Object.assign(new Error('Commander Spellbook ne reconnaît pas la liste'), { status: 502 });
+  const names = (pick) => [...new Set((d.cards || []).filter(pick).map((c) => c.card.name))].sort();
+  const combo = (c) => c.combo.uses.map((u) => u.card.name);
+  const flags = {
+    extraTurns: names((c) => c.extraTurn),
+    // Boucles de tours supplémentaires (« Infinite turns »), quel que soit leur nombre de cartes.
+    extraTurnLoops: (d.combos || []).filter((c) => c.extraTurn).map(combo),
+    massLandDenial: names((c) => c.massLandDenial),
+    twoCardCombos: (d.combos || []).filter((c) => c.definitelyTwoCard).map(combo),
+    arguableCombos: (d.combos || []).filter((c) => c.arguablyTwoCard && !c.definitelyTwoCard).map(combo),
+  };
+  await writeRow(key, { hash, flags });
+  return flags;
 }
 
 /**

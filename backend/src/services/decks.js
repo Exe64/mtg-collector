@@ -125,7 +125,7 @@ export async function addCardsByName(db, userId, deckId, entries) {
 }
 
 /** Lignes d'un ou plusieurs decks, avec la carte pointée. */
-async function deckLines(deckIds) {
+export async function deckLines(deckIds) {
   const { rows } = await query(
     `SELECT dc.id, dc.deck_id, dc.zone, dc.quantity AS qty, dc.finish,
             c.scryfall_id, c.oracle_id, c.name, c.name_fr, c.set_code, c.set_name, c.collector_number,

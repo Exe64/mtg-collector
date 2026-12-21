@@ -206,7 +206,7 @@ test('statistiques du deck : coût moyen, terrains face au repère, symboles fac
   await expect(stats.getByText('8 terrains pour un repère de 24 dans ce format.')).toBeVisible();
   const mana = stats.getByRole('list', { name: 'Symboles et sources par couleur' }).getByRole('listitem');
   await expect(mana).toHaveText([/Bleu.*0 symbole \(0 %\).*1 source \(11 %\)/, /Rouge.*2 symboles \(100 %\).*8 sources \(89 %\)/]);
-  await expect(stats.getByText('Game Changers')).toHaveCount(0); // Commander seulement
+  await expect(page.getByRole('region', { name: 'Bracket' })).toHaveCount(0); // Commander seulement
 });
 
 test('versions et duplication : essayer une variante, comparer, revenir en arrière', async () => {
@@ -255,8 +255,12 @@ test('versions et duplication : essayer une variante, comparer, revenir en arri�
   await edit.getByLabel('Format').selectOption('commander');
   await edit.getByRole('button', { name: 'Enregistrer' }).click();
   const stats = page.getByRole('region', { name: 'Statistiques' });
-  await expect(stats.getByRole('heading', { name: 'Game Changers (0)' })).toBeVisible();
   await expect(stats.getByText('8 terrains pour un repère de 36 dans ce format.')).toBeVisible();
+  // Bracket : Commander Spellbook est appelé pour de vrai ; s'il ne répond pas, l'estimation partielle donne le même minimum.
+  const bracket = page.getByRole('region', { name: 'Bracket' });
+  await expect(bracket.getByRole('heading', { name: /bracket 2 · Battlecruiser/i })).toBeVisible({ timeout: 15000 });
+  await expect(bracket.getByText('Game Changers (0)')).toBeVisible();
+  await expect(stats.getByText('Game Changers')).toHaveCount(0);
   await page.getByRole('button', { name: 'Modifier', exact: true }).click();
   await edit.getByRole('button', { name: 'Supprimer' }).click();
   await page.getByRole('dialog', { name: 'Supprimer le deck « Deck E2E (copie) » ?' }).getByRole('button', { name: 'Supprimer' }).click();

@@ -229,6 +229,108 @@ test('intégration decks : noms français des listes collées', { skip: RUN ? fa
     assert.equal('oracle_text' in by['Command Tower'], false);
   });
 
+  await t.test('bracket : Game Changers et fast mana en base, le reste par Commander Spellbook, cache par liste', async () => {
+    await pool.query("DELETE FROM external_cache WHERE key LIKE 'spellbook:bracket:%'");
+    await pool.query(
+      `INSERT INTO cards (scryfall_id, name, type_line, game_changer) VALUES
+         ($1, 'Krenko, Mob Boss', 'Legendary Creature — Goblin Warrior', false),
+         ($2, 'Mox Opal', 'Legendary Artifact', true),
+         ($3, 'Time Warp', 'Sorcery', false),
+         ($4, 'Temporal Mastery', 'Sorcery', false),
+         ($5, 'Armageddon', 'Sorcery', false),
+         ($6, 'Mountain', 'Basic Land — Mountain', false),
+         ($7, 'Mana Vault', 'Artifact', false)`,
+      [21, 22, 23, 24, 25, 26, 27].map(id),
+    );
+    const realFetch = globalThis.fetch;
+    const calls = [];
+    let reply = () => ({
+      bracketTag: 'B',
+      cards: [
+        { card: { name: 'Time Warp' }, extraTurn: true, massLandDenial: false },
+        { card: { name: 'Temporal Mastery' }, extraTurn: true, massLandDenial: false },
+        { card: { name: 'Armageddon' }, extraTurn: false, massLandDenial: true },
+        { card: { name: 'Rhystic Study' }, extraTurn: false, massLandDenial: false },
+      ],
+      combos: [
+        { definitelyTwoCard: true, arguablyTwoCard: true, combo: { uses: [{ card: { name: 'Time Warp' } }, { card: { name: 'Armageddon' } }] } },
+        { definitelyTwoCard: false, arguablyTwoCard: true, combo: { uses: [{ card: { name: 'Rhystic Study' } }, { card: { name: 'Krenko, Mob Boss' } }] } },
+        // Boucle de tours supplémentaires à trois cartes : ni « à deux cartes », ni discutable, mais elle compte.
+        { definitelyTwoCard: false, arguablyTwoCard: false, extraTurn: true, combo: { uses: [{ card: { name: 'Temporal Mastery' } }, { card: { name: 'Krenko, Mob Boss' } }, { card: { name: 'Mox Opal' } }] } },
+      ],
+    });
+    globalThis.fetch = async (url, init) => {
+      if (!String(url).startsWith('https://backend.commanderspellbook.com/estimate-bracket')) return realFetch(url, init);
+      calls.push(JSON.parse(init.body));
+      return new Response(JSON.stringify(reply()), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    };
+    t.after(() => { globalThis.fetch = realFetch; });
+
+    const text = 'Commander\n1 Krenko, Mob Boss\n\nDeck\n1 Rhystic Study\n1 Mox Opal\n1 Time Warp\n1 Temporal Mastery\n1 Armageddon\n10 Mountain\nMaybeboard\n1 Mana Vault';
+    const { body: { id: deck } } = await api('post', '/api/decks').send({ name: 'Bracket', format: 'commander', text });
+
+    const res = await api('get', `/api/decks/${deck}/bracket`);
+    assert.equal(res.status, 200);
+    // Liste envoyée : commandant à part, principal trié, sans terrain de base ni « peut-être ».
+    assert.deepEqual(calls, [{
+      commanders: [{ card: 'Krenko, Mob Boss', quantity: 1 }],
+      main: ['Armageddon', 'Mox Opal', 'Rhystic Study', 'Temporal Mastery', 'Time Warp'].map((card) => ({ card, quantity: 1 })),
+    }]);
+    const b = res.body;
+    assert.equal(b.bracket, 5);
+    assert.equal(b.partial, false);
+    assert.deepEqual(b.rules, { date: '2026-12-14', nextReview: '2027-03-08' });
+    assert.deepEqual(b.counts, {
+      gameChangers: 2, fastMana: 1, twoCardCombos: 1, extraTurns: 3, massLandDenial: 1,
+    });
+    assert.deepEqual(b.cards, {
+      gameChangers: ['Mox Opal', 'Rhystic Study'],
+      fastMana: ['Mox Opal'],
+      twoCardCombos: [['Time Warp', 'Armageddon']],
+      extraTurns: ['Temporal Mastery', 'Time Warp', 'Temporal Mastery + Krenko, Mob Boss + Mox Opal (en boucle)'],
+      massLandDenial: ['Armageddon'],
+    });
+    assert.deepEqual(b.arguableCombos, [['Rhystic Study', 'Krenko, Mob Boss']]);
+    assert.deepEqual(b.reasons, [{ criterion: 'massLandDenial', count: 1, limit: 0, bracket: 4 }]);
+    assert.deepEqual(b.brackets.map((x) => x.fits), [false, false, false, false, true]);
+
+    // Même liste, ou seulement des terrains de base en plus : pas de nouvel appel.
+    assert.equal((await api('get', `/api/decks/${deck}/bracket`)).body.bracket, 5);
+    assert.equal((await api('post', `/api/decks/${deck}/cards`).send({ name: 'Mountain' })).status, 201);
+    assert.equal((await api('get', `/api/decks/${deck}/bracket`)).status, 200);
+    assert.equal(calls.length, 1);
+
+    // La liste change : nouvel appel. Mana Vault passe au principal (fast mana d'après la liste, même sans l'indicateur en base).
+    const { body: { cards } } = await api('get', `/api/decks/${deck}`);
+    const vault = cards.find((c) => c.name === 'Mana Vault');
+    assert.equal((await api('patch', `/api/decks/${deck}/cards/${vault.id}`).send({ zone: 'main' })).status, 200);
+    const after = (await api('get', `/api/decks/${deck}/bracket`)).body;
+    assert.equal(calls.length, 2);
+    assert.deepEqual([after.counts.gameChangers, after.counts.fastMana], [3, 2]);
+    assert.deepEqual(after.cards.fastMana, ['Mana Vault', 'Mox Opal']);
+
+    // Spellbook injoignable sur une liste jamais vue : estimation partielle sur les seuls critères connus.
+    reply = () => { throw new TypeError('fetch failed'); };
+    const { body: { id: other } } = await api('post', '/api/decks')
+      .send({ name: 'Partiel', format: 'commander', text: '1 Rhystic Study\n1 Mox Opal\n1 Time Warp' });
+    const partial = (await api('get', `/api/decks/${other}/bracket`)).body;
+    assert.equal(partial.partial, true);
+    assert.deepEqual(partial.counts, {
+      gameChangers: 2, fastMana: 1, twoCardCombos: null, extraTurns: null, massLandDenial: null,
+    });
+    assert.equal(partial.bracket, 4);
+    assert.deepEqual(partial.reasons, [{ criterion: 'fastMana', count: 1, limit: 0, bracket: 3 }]);
+    assert.deepEqual(partial.arguableCombos, []);
+
+    // Deck vide : aucun appel, bracket 2. Hors Commander : 400.
+    const callsBefore = calls.length;
+    const { body: { id: empty } } = await api('post', '/api/decks').send({ name: 'Vide', format: 'commander' });
+    const none = (await api('get', `/api/decks/${empty}/bracket`)).body;
+    assert.deepEqual([none.bracket, none.partial, calls.length], [2, false, callsBefore]);
+    const { body: { id: casual } } = await api('post', '/api/decks').send({ name: 'Libre', format: 'casual', text: '1 Mox Opal' });
+    assert.equal((await api('get', `/api/decks/${casual}/bracket`)).status, 400);
+  });
+
   await t.test('pack de lands : nom français reconnu', async () => {
     const res = await api('post', '/api/land-packs')
       .send({ name: 'Izzet', cards: [{ name: 'Cheminées à vapeur', quantity: 1 }] });

@@ -19,6 +19,7 @@ import {
   listDecks, getDeck, deckDetail, addCardsByName, decksUsing, printingsOf, landPackPreview,
   saveVersion, listVersions, compareVersion, restoreVersion, checkWithPrices,
 } from '../services/decks.js';
+import { deckBracket } from '../services/bracket.js';
 
 const router = Router();
 router.param('id', intParam);
@@ -133,6 +134,16 @@ router.get('/:id', loadDeck, async (req, res, next) => {
     res.json(await deckDetail(req.user.id, req.deck));
   } catch (err) {
     next(err);
+  }
+});
+
+// GET /api/decks/:id/bracket  → bracket estimé (Commander Brackets de Wizards), decks Commander seulement
+router.get('/:id/bracket', loadDeck, async (req, res, next) => {
+  try {
+    if (req.deck.format !== 'commander') return res.status(400).json({ error: 'Le bracket ne concerne que les decks Commander' });
+    return res.json(await deckBracket(req.deck));
+  } catch (err) {
+    return next(err);
   }
 });
 

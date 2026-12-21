@@ -52,7 +52,6 @@ const WUBRG = [...'WUBRG'];
  * des coûts face aux terrains qui la produisent.
  * Un terrain produit les couleurs de son identité ; `any_color` (Command Tower, Evolving
  * Wilds…) vaut pour chaque couleur demandée. Un symbole hybride compte pour ses deux couleurs.
- * `gameChangers` : noms concernés, en Commander seulement (null ailleurs).
  */
 export function deckStats(cards, format) {
   const counted = cards.filter((c) => COUNTED.has(c.zone));
@@ -94,9 +93,6 @@ export function deckStats(cards, format) {
     lands,
     landTarget: COMMANDER_FORMATS.has(format) ? 36 : 24,
     mana,
-    gameChangers: format === 'commander'
-      ? [...new Set(counted.filter((c) => c.game_changer).map((c) => c.name))].sort((a, b) => a.localeCompare(b))
-      : null,
   };
 }
 

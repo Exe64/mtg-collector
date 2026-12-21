@@ -14,6 +14,7 @@ import {
 import { h2, panel } from '../components/decks/ui';
 import AddCard from '../components/decks/AddCard';
 import BasicLands from '../components/decks/BasicLands';
+import Bracket from '../components/decks/Bracket';
 import EditDeck from '../components/decks/EditDeck';
 import EditLine from '../components/decks/EditLine';
 import Group from '../components/decks/DeckList';
@@ -162,6 +163,7 @@ export default function DeckDetail() {
         </section>
       )}
 
+      {deck.format === 'commander' && cards.length > 0 && <Bracket deckId={id} cards={cards} />}
       {cards.length > 0 && <Stats cards={cards} format={deck.format} />}
 
       <section className={`${panel} min-w-0`}>
