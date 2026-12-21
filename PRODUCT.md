@@ -33,6 +33,7 @@ Un outil personnel auto-hébergé, taillé pour une seule collection, qui relie 
 - Onboarding de masse : scan dans ManaBox, export CSV, import, chaque lot étiqueté à un emplacement physique.
 - Échanges avec Moxfield (import et export CSV, listes de deck collées, fichier `.txt` ou URL) et MTGO.
 - Données Commander issues d'EDHREC (classement, deck moyen, thèmes, variantes) et de Commander Spellbook (combos), mises en cache 7 jours.
+- Bracket estimé des decks Commander selon les Commander Brackets de Wizards (bêta, limites du 14 décembre 2026, constante à revoir à chaque annonce) : Game Changers d'après Scryfall, fast mana d'après la liste de Wizards, combos à deux cartes, tours supplémentaires et destruction massive de terrains d'après Commander Spellbook.
 - PWA installable, coquille applicative disponible hors ligne.
 - États de carte selon l'échelle Cardmarket (MT à PO).
 - Interface en français, noms de cartes français disponibles.

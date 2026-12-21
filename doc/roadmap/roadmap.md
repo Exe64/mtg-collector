@@ -1,7 +1,7 @@
 # Roadmap MTG Collector
 
 > Backlog actif. L'historique détaillé est archivé dans `_archives/`.
-> Dernière mise à jour : 2026-12-15.
+> Dernière mise à jour : 2026-12-21.
 
 ## Contexte
 
@@ -13,6 +13,13 @@ Backlog consolidé : plans nommés d'après leur issue GitHub (voir `doc/roadmap
 
 ## À faire
 
+### [Issue: #69] Bracket Commander estimé sur la fiche deck [PRIORITÉ: MOYENNE] [Complexité: M] 🟢
+
+Plan : [`69-bracket-commander-fiche-deck.md`](69-bracket-commander-fiche-deck.md)
+
+Panneau « Bracket » sur la fiche d'un deck Commander : bracket estimé selon les Commander Brackets de Wizards (14 décembre 2026), raisons, cartes en cause et checklist par bracket ; combos, tours supplémentaires et destruction de terrains via Commander Spellbook.
+
+---
 
 
 ## Fait
